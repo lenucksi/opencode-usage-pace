@@ -52,6 +52,15 @@ floors live in `scripts/gate.ts`, which reads the summary Bun prints.
 - A pace is only projected from a baseline older than five minutes and only when the limit lands before the reset that
   would clear it.
 
+## Release
+
+`bun run publish:staging` publishes the current version under the `staging` dist-tag and then asks the registry
+whether the version is really there; `bun run publish:latest` does the same for `latest`. Publishing needs a valid token
+in `~/.npmrc` (`//registry.npmjs.org/:_authToken=...`).
+
+**Never trust `bun publish`'s exit code.** It exits 0 even when the registry refuses the upload — an expired token
+looks exactly like a successful publish. The wrapper's registry check is the only proof.
+
 ## Style
 
 - The code style is the formatted result of `bun fmt` (120 columns, no semicolons, double quotes). Run it, do not

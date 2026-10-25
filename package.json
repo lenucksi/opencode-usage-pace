@@ -40,7 +40,9 @@
     "secrets:deep": "gitleaks git . --no-banner --redact --exit-code 1 && trufflehog git file://. --no-update --results=verified,unknown",
     "aislop": "WARN=ERR bun x aislop scan --json",
     "gate": "bun scripts/gate.ts",
-    "verify": "bun run typecheck && bun run fmt:check && bun run language && bun run test"
+    "verify": "bun run typecheck && bun run fmt:check && bun run language && bun run test",
+    "publish:staging": "bun scripts/publish.ts staging",
+    "publish:latest": "bun scripts/publish.ts latest"
   },
   "devDependencies": {
     "@opentui/core": "^0.6.8",
