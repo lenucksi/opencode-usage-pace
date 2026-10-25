@@ -8,7 +8,7 @@
  * (a German word inside a quoted example) can be allowed per line with `language-allow`.
  */
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 
 const WORD = new RegExp(
   String.raw`\b(und|oder|nicht|wenn|wird|werden|sind|für|über|auch|noch|nur|dann|aber|muss|müssen|eine|einen|einem|einer|dieser|diese|dieses|zum|zur|vom|beim|kann|können|soll|sollen|wurde|wurden|haben|hatte|gibt|keine|kein|mehr|schon|jetzt|hier|ohne|gegen|zwischen|während|deshalb|außerdem|allerdings)\b`,
@@ -30,7 +30,8 @@ if (files.status !== 0) {
 
 const findings: string[] = []
 for (const file of files.stdout.split("\0").filter(Boolean)) {
-  if (!TEXT.test(file) || SKIP.test(file)) continue
+  // A path that is still tracked but already deleted cannot be read.
+  if (!TEXT.test(file) || SKIP.test(file) || !existsSync(file)) continue
   const lines = readFileSync(file, "utf8").split("\n")
   for (const [index, line] of lines.entries()) {
     if (line.includes("language-allow")) continue

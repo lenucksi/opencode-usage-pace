@@ -41,8 +41,7 @@
     "aislop": "WARN=ERR bun x aislop scan --json",
     "gate": "bun scripts/gate.ts",
     "verify": "bun run typecheck && bun run fmt:check && bun run language && bun run test",
-    "publish:staging": "bun scripts/publish.ts staging",
-    "publish:latest": "bun scripts/publish.ts latest"
+    "stage": "bun scripts/stage.ts"
   },
   "devDependencies": {
     "@opentui/core": "^0.6.8",
@@ -52,7 +51,6 @@
     "solid-js": "^1.9.15"
   },
   "publishConfig": {
-    "access": "public",
-    "tag": "staging"
+    "access": "public"
   }
 }

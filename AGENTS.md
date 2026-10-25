@@ -54,13 +54,15 @@ floors live in `scripts/gate.ts`, which reads the summary Bun prints.
 
 ## Release
 
-`package.json` sets `publishConfig.tag = "staging"`, so even a bare `bun publish` cannot replace `latest`.
-`bun run publish:staging` publishes the current version under the `staging` dist-tag and then asks the registry
-whether the version is really there; `bun run publish:latest` does the same for `latest`. Publishing needs a valid token
-in `~/.npmrc` (`//registry.npmjs.org/:_authToken=...`).
+Publishing on npm is two steps since npm CLI 11.15: `bun run stage` submits the version to the staging queue, and a
+maintainer approves it with 2FA — `bunx npm@11 stage approve <stage-id>` or under Account → Staged Packages on
+npmjs.com. Nothing is installable until the approval.
 
-**Never trust `bun publish`'s exit code.** It exits 0 even when the registry refuses the upload — an expired token
-looks exactly like a successful publish. The wrapper's registry check is the only proof.
+- `npm stage publish` needs no 2FA, approving does. That is why staging can run unattended while the release cannot.
+- Staged publishing needs **npm CLI 11.15 or newer**; `scripts/stage.ts` runs the real npm through `bunx npm@11`
+  because `npm` on this host is a Bun alias and `bun publish` has no staging support.
+- A `npm login` session lasts **two hours** and is written to `~/.npmrc`. Classic tokens no longer exist, so an
+  expired session — not a missing token — is the usual failure. Log in again right before staging.
 
 ## Style
 

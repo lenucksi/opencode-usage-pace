@@ -80,11 +80,8 @@ Requires OpenCode v2 (`opencode --version` → 2.x, whose plugins come from `@op
 opencode plugin add @lenucksi/opencode-usage-pace
 ```
 
-The package is published under the `staging` dist-tag, so pin it until it is promoted:
-
-```bash
-opencode plugin add @lenucksi/opencode-usage-pace@staging
-```
+Releases go through npm's staged publishing: a version is submitted to the staging queue and only becomes installable
+once a maintainer approves it with 2FA. Until then the package page shows nothing but the `0.0.0-stage` placeholder.
 
 Restart OpenCode. To configure by hand instead, add it to `~/.config/opencode/opencode.jsonc`:
 
