@@ -1,6 +1,7 @@
 /** The burn chart: cumulative spend, a projection, and the day the allowance runs out. */
 import type { RGBA } from "@opentui/core"
 import type { ConsoleUsage } from "./data"
+import { timeLocale } from "./format"
 
 export const bars = "▁▂▃▄▅▆▇█"
 
@@ -169,8 +170,8 @@ export function axisMoney(value: number) {
   return `$${value.toFixed(2)}`
 }
 
-/** A day as the chart's x axis names it in the runtime's locale, or nothing when the entry is missing. */
-export function dayLabel(date: string | undefined, locale?: string) {
+/** A day as the chart's x axis names it in the system's time locale, or nothing when the entry is missing. */
+export function dayLabel(date: string | undefined, locale: string | undefined = timeLocale()) {
   if (!date) return ""
   return new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, {
     month: "short",

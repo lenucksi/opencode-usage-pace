@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { dayLabel } from "../src/chart"
-import { duration, reset } from "../src/format"
+import { duration, reset, timeLocale } from "../src/format"
 
 const minute = 60_000
 const hour = 60 * minute
@@ -49,9 +49,9 @@ describe("reset", () => {
     )
   })
 
-  test("falls back to the runtime locale when none is given", () => {
+  test("falls back to the system time locale when none is given", () => {
     const value = reset(today)
-    expect(value).toBe(expected(today, Intl.DateTimeFormat().resolvedOptions().locale))
+    expect(value).toBe(expected(today, timeLocale() ?? Intl.DateTimeFormat().resolvedOptions().locale))
   })
 })
 
@@ -82,5 +82,60 @@ describe("duration", () => {
     expect(duration(3 * hour)).toBe("3h")
     expect(duration(47 * hour)).toBe("47h")
     expect(duration(3 * 24 * hour)).toBe("3d")
+  })
+})
+
+describe("timeLocale", () => {
+  const withEnv = (values: Readonly<Record<string, string | undefined>>) => {
+    const previous = { all: process.env.LC_ALL, time: process.env.LC_TIME, lang: process.env.LANG }
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    return () => {
+      for (const [key, value] of Object.entries({
+        LC_ALL: previous.all,
+        LC_TIME: previous.time,
+        LANG: previous.lang,
+      })) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
+  }
+
+  test("prefers LC_TIME over LANG, as POSIX specifies", () => {
+    const restore = withEnv({ LANG: "en_US.UTF-8", LC_TIME: "de_DE.UTF-8", LC_ALL: undefined })
+    expect(timeLocale()).toBe("de-DE")
+    restore()
+  })
+
+  test("lets LC_ALL override LC_TIME", () => {
+    const restore = withEnv({ LC_ALL: "fr_FR.UTF-8", LC_TIME: "de_DE.UTF-8", LANG: "en_US.UTF-8" })
+    expect(timeLocale()).toBe("fr-FR")
+    restore()
+  })
+
+  test("strips encoding and modifier suffixes", () => {
+    const restore = withEnv({ LC_ALL: undefined, LC_TIME: "sr_RS.UTF-8@latin", LANG: undefined })
+    expect(timeLocale()).toBe("sr-RS")
+    restore()
+  })
+
+  test("treats C and POSIX as no locale", () => {
+    for (const value of ["C", "POSIX", "C.UTF-8"]) {
+      const restore = withEnv({ LC_ALL: undefined, LC_TIME: value, LANG: "en_US.UTF-8" })
+      expect(timeLocale()).toBeUndefined()
+      restore()
+    }
+  })
+
+  test("ignores an unset or unparseable locale", () => {
+    const restore = withEnv({ LC_ALL: undefined, LC_TIME: undefined, LANG: undefined })
+    expect(timeLocale()).toBeUndefined()
+    restore()
+    const broken = withEnv({ LC_ALL: "!!!", LC_TIME: undefined, LANG: undefined })
+    expect(timeLocale()).toBeUndefined()
+    broken()
   })
 })
