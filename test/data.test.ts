@@ -1,0 +1,189 @@
+import { Database } from "bun:sqlite"
+import { describe, expect, test } from "bun:test"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { billed, count, dataDirectory, meter, readBudgets, readCredential, readModelsPage } from "../src/data"
+
+const dir = () => mkdtempSync(path.join(tmpdir(), "usage-pace-"))
+
+/** A credential database with the columns the running server writes, and one row to select. */
+const database = (row: { value: string; active?: number; integration?: string } | undefined, schema = true) => {
+  const file = path.join(dir(), "opencode.db")
+  const db = new Database(file)
+  if (schema)
+    db.run("create table credential (id text primary key, integration_id text, label text, value text, active integer)")
+  if (row)
+    db.run("insert into credential values (?, ?, ?, ?, ?)", [
+      "cred_test",
+      row.integration ?? "opencode",
+      "default",
+      row.value,
+      row.active ?? 1,
+    ])
+  db.close()
+  return file
+}
+
+const credential = (overrides: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    type: "oauth",
+    access: "test-access",
+    expires: Date.now() + 86_400_000,
+    metadata: { server: "https://console.example", orgID: "org_test" },
+    ...overrides,
+  })
+
+describe("count", () => {
+  test("reads the decimal strings the Console sends", () => {
+    expect(count("1234")).toBe(1234)
+    expect(count(7)).toBe(7)
+    expect(count(null)).toBe(0)
+    expect(count(undefined)).toBe(0)
+    expect(count("not a number")).toBe(0)
+  })
+})
+
+describe("billed", () => {
+  test("converts microcents and adds the cache columns", () => {
+    const value = billed({
+      totalRequests: "10",
+      totalInputTokens: "1000",
+      totalOutputTokens: "200",
+      totalCacheReadTokens: "5000",
+      totalCacheWrite5mTokens: "10",
+      totalCacheWrite1hTokens: "5",
+      totalCostMicroCents: "250000000",
+    })!
+    expect(value.cost).toBe(2.5)
+    expect(value.tokens).toBe(1000 + 200 + 5000 + 15)
+    expect(value.requests).toBe(10)
+  })
+
+  test("rejects what it cannot read", () => {
+    expect(billed(undefined)).toBeUndefined()
+    expect(billed("nope")).toBeUndefined()
+    expect(billed({ totalCostMicroCents: "abc" })!.cost).toBe(0)
+  })
+})
+
+describe("meter", () => {
+  test("keeps the percent, the limit flag and the reset", () => {
+    const at = new Date(Date.now() + 60_000).toISOString()
+    expect(meter({ percent: 7, status: "rate-limited", resetsAt: at })).toEqual({
+      percent: 7,
+      limited: true,
+      resetsAt: Date.parse(at),
+    })
+  })
+
+  test("rejects a payload without a usable percent or reset", () => {
+    expect(meter(undefined)).toBeUndefined()
+    expect(meter({ percent: "7", resetsAt: new Date().toISOString() })).toBeUndefined()
+    expect(meter({ percent: 7 })).toBeUndefined()
+    expect(meter({ percent: 7, resetsAt: "not a date" })).toBeUndefined()
+  })
+})
+
+describe("readBudgets", () => {
+  test("keeps readable budgets and skips the rest", () => {
+    const resetsAt = new Date(Date.now() + 86_400_000).toISOString()
+    const values = readBudgets([
+      { limitDollars: 50, spentDollars: 12.5, resetsAt },
+      { limitDollars: "50", spentDollars: 12.5, resetsAt },
+      { limitDollars: 50, spentDollars: 12.5, resetsAt: "nope" },
+      null,
+      "junk",
+    ])
+    expect(values).toHaveLength(1)
+    expect(values[0]!.left).toBeCloseTo(37.5, 6)
+    expect(values[0]!.limit).toBe(50)
+  })
+
+  test("returns nothing for a payload that is not a list", () => {
+    expect(readBudgets(undefined)).toEqual([])
+    expect(readBudgets({})).toEqual([])
+  })
+})
+
+describe("readModelsPage", () => {
+  test("reads rows and the page count", () => {
+    const page = readModelsPage({
+      items: [
+        {
+          model: "deepseek",
+          provider: "opencode-go",
+          totalRequests: "912",
+          totalInputTokens: "2000",
+          totalOutputTokens: "400",
+          totalCacheReadTokens: "6000",
+          totalCacheWrite5mTokens: "1",
+          totalCacheWrite1hTokens: "2",
+          totalCostMicroCents: "132000000",
+        },
+        { model: 42 },
+      ],
+      pageInfo: { pageCount: 3 },
+    })
+    expect(page.pages).toBe(3)
+    expect(page.rows).toHaveLength(1)
+    expect(page.rows[0]!.cost).toBe(1.32)
+    expect(page.rows[0]!.cacheWrite).toBe(3)
+  })
+
+  test("falls back to a single page for junk", () => {
+    expect(readModelsPage(undefined)).toEqual({ rows: [], pages: 1 })
+    expect(readModelsPage({ pageInfo: { pageCount: "x" } })).toEqual({ rows: [], pages: 1 })
+  })
+})
+
+describe("readCredential", () => {
+  test("reads an active workspace sign-in", () => {
+    const file = database({ value: credential() })
+    expect(readCredential(file)).toEqual({
+      access: "test-access",
+      orgID: "org_test",
+      server: "https://console.example",
+    })
+    rmSync(path.dirname(file), { recursive: true, force: true })
+  })
+
+  test("defaults to the hosted Console", () => {
+    const file = database({ value: credential({ metadata: { orgID: "org_test" } }) })
+    expect(readCredential(file)?.server).toBe("https://opencode.ai/console")
+    rmSync(path.dirname(file), { recursive: true, force: true })
+  })
+
+  test("refuses an expired, non-oauth or workspace-less credential", () => {
+    const expired = database({ value: credential({ expires: Date.now() - 1000 }) })
+    const key = database({ value: credential({ type: "api" }) })
+    const anonymous = database({ value: credential({ metadata: {} }) })
+    expect(readCredential(expired)).toBeUndefined()
+    expect(readCredential(key)).toBeUndefined()
+    expect(readCredential(anonymous)).toBeUndefined()
+    for (const file of [expired, key, anonymous]) rmSync(path.dirname(file), { recursive: true, force: true })
+  })
+
+  test("survives a broken database, a broken row and an inactive row", () => {
+    const broken = database({ value: "{not json" })
+    const empty = database(undefined)
+    const inactive = database({ value: credential(), active: 0 })
+    const foreign = database({ value: credential(), integration: "openai" })
+    const missing = path.join(dir(), "absent.db")
+    for (const file of [broken, empty, inactive, foreign, missing]) expect(readCredential(file)).toBeUndefined()
+    for (const file of [broken, empty, inactive, foreign]) rmSync(path.dirname(file), { recursive: true, force: true })
+  })
+})
+
+describe("dataDirectory", () => {
+  test("follows OPENCODE_DATA_DIR, then XDG_DATA_HOME", () => {
+    const previous = { data: process.env.OPENCODE_DATA_DIR, xdg: process.env.XDG_DATA_HOME }
+    process.env.OPENCODE_DATA_DIR = "/tmp/explicit"
+    expect(dataDirectory()).toBe("/tmp/explicit")
+    delete process.env.OPENCODE_DATA_DIR
+    process.env.XDG_DATA_HOME = "/tmp/xdg"
+    expect(dataDirectory()).toBe(path.join("/tmp/xdg", "opencode"))
+    process.env.OPENCODE_DATA_DIR = previous.data
+    process.env.XDG_DATA_HOME = previous.xdg
+  })
+})

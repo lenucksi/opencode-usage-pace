@@ -1,0 +1,7 @@
+# Tests are long, explicit and repetitive on purpose.
+exclude:
+  - "**/*.test.ts"
+  - types/**
+
+ci:
+  failBelow: 80

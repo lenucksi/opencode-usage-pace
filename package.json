@@ -1,0 +1,46 @@
+{
+  "name": "opencode-usage-pace",
+  "version": "0.1.0",
+  "description": "Usage, billed costs and the OpenCode Go allowance in the TUI sidebar, with a burn-pace projection and cache economics.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./tui": "./tui.tsx",
+    "./server": "./server.ts"
+  },
+  "files": [
+    "tui.tsx",
+    "server.ts",
+    "src",
+    "types",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-go",
+    "usage",
+    "billing",
+    "cost-tracking",
+    "burn-rate",
+    "ccusage",
+    "tui",
+    "opentui",
+    "solidjs"
+  ],
+  "scripts": {
+    "typecheck": "bun check",
+    "test": "bun test",
+    "fmt": "bun fmt",
+    "fmt:check": "bun fmt --check",
+    "check": "bun run typecheck && bun run fmt:check && bun test"
+  },
+  "devDependencies": {
+    "@opentui/core": "^0.6.8",
+    "@opentui/solid": "^0.6.8",
+    "@types/bun": "^1.4.4",
+    "bun-types": "^1.4.3",
+    "solid-js": "^1.9.15"
+  }
+}
