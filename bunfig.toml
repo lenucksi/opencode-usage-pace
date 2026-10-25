@@ -1,3 +1,7 @@
 [fmt]
 printWidth = 120
 semi = false
+
+[test]
+coverageSkipTestFiles = true
+# Bun accepts `coverageThreshold` here but does not enforce it (1.4.4); `bun run gate` reads the printed summary instead.

@@ -177,19 +177,33 @@ limit, and the drawer routes answer 403 — so prepaid balance is not shown.
   OpenCode and prints the same local data as a shareable card.
 - **Not using Console or Go at all?** The local block still works, but the pace and billed halves will stay hidden.
 
-## Development
+## Checks
+
+One command runs everything that has to pass before a commit:
 
 ```bash
 bun install
-bun check        # typecheck, format check, tests
-bun test         # chart maths, pace projection, payload parsers, credential reading
-bun fmt          # format (120 columns, no semicolons)
-WARN=ERR bun x aislop scan --json
+bun run gate
 ```
 
-Tests cover the parts that broke in practice: month arithmetic across month ends, calendar gaps versus the UTC day
-keys the Console uses, cap selection between budgets on different cycles, pace baselines across a window reset, and
-malformed payloads.
+| Step         | What it proves                                               |
+| ------------ | ------------------------------------------------------------ |
+| `format`     | `bun fmt --check` — 120 columns, no semicolons               |
+| `types`      | `bun check`                                                  |
+| `language`   | no German in tracked files (this repository is English only) |
+| `tests`      | `bun test --coverage`, floors at 85% lines and 90% functions |
+| `aislop`     | `WARN=ERR bun x aislop scan`, score 80 or better             |
+| `gitleaks`   | no secrets in the commit history                             |
+| `trufflehog` | no verified secrets in the commit history                    |
+
+`bun run verify` is the fast loop (types, format, language, tests). `bun run secrets:deep` additionally reports
+unverified secret candidates. The gate needs [`gitleaks`](https://github.com/gitleaks/gitleaks#installing) and
+[`trufflehog`](https://github.com/trufflesecurity/trufflehog#installation) on `PATH`, and fails rather than skipping
+them.
+
+Tests cover what broke in practice: month arithmetic across month ends, calendar gaps versus the UTC day keys the
+Console uses, cap selection between budgets on different cycles, pace baselines across a window reset, credential
+fallback between database files, and malformed payloads. See [AGENTS.md](AGENTS.md) for the repository rules.
 
 ## License
 

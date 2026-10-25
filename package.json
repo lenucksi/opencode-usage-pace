@@ -31,10 +31,16 @@
   ],
   "scripts": {
     "typecheck": "bun check",
-    "test": "bun test",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",
-    "check": "bun run typecheck && bun run fmt:check && bun test"
+    "test": "bun test",
+    "test:coverage": "bun test --coverage",
+    "language": "bun scripts/check-language.ts",
+    "secrets": "gitleaks git . --no-banner --redact --exit-code 1 && trufflehog git file://. --no-update --only-verified --fail",
+    "secrets:deep": "gitleaks git . --no-banner --redact --exit-code 1 && trufflehog git file://. --no-update --results=verified,unknown",
+    "aislop": "WARN=ERR bun x aislop scan --json",
+    "gate": "bun scripts/gate.ts",
+    "verify": "bun run typecheck && bun run fmt:check && bun run language && bun run test"
   },
   "devDependencies": {
     "@opentui/core": "^0.6.8",

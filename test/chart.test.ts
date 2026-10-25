@@ -119,7 +119,11 @@ describe("burns", () => {
   test("walks the calendar, filling the days the Console omits", () => {
     const value = burns(usage(60))!
     expect(value.dates.length).toBe(value.actual.length)
-    expect(value.dates.at(-1)).toBe(new Date().toISOString().slice(0, 10))
+    // The walk ends on the local calendar day, which is what the axis labels; comparing against the UTC date would
+    // pass only while local and UTC agree.
+    const today = new Date()
+    const pad = (part: number) => String(part).padStart(2, "0")
+    expect(value.dates.at(-1)).toBe(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`)
     expect(value.spent).toBeCloseTo(0.4 * 6, 6)
     expect(value.actual.at(-1)).toBeCloseTo(value.spent, 6)
   })

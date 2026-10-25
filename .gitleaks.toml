@@ -1,0 +1,7 @@
+# Extend the bundled rules; this repository adds one allowlist for its own fixtures.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures use obviously fake credentials (test-access, org_test, localhost servers)."
+paths = ['''test/''']
