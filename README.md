@@ -77,14 +77,20 @@ estimated without being labelled as such.
 Requires OpenCode v2 (`opencode --version` → 2.x, whose plugins come from `@opencode/plugin/tui`).
 
 ```bash
-opencode plugin add opencode-usage-pace
+opencode plugin add @lenucksi/opencode-usage-pace
+```
+
+The package is published under the `staging` dist-tag, so pin it until it is promoted:
+
+```bash
+opencode plugin add @lenucksi/opencode-usage-pace@staging
 ```
 
 Restart OpenCode. To configure by hand instead, add it to `~/.config/opencode/opencode.jsonc`:
 
 ```jsonc
 {
-  "plugins": ["opencode-usage-pace"],
+  "plugins": ["@lenucksi/opencode-usage-pace"],
 }
 ```
 
@@ -92,7 +98,7 @@ For hacking on it, clone and point the plugin directory at the checkout — plug
 `~/.config/opencode/plugins/<name>/` and need no config entry:
 
 ```bash
-git clone https://github.com/<you>/opencode-usage-pace ~/.config/opencode/plugins/opencode-usage-pace
+git clone https://github.com/lenucksi/opencode-usage-pace ~/.config/opencode/plugins/opencode-usage-pace
 ```
 
 Pick **one** of the two: a clone and an npm install of the same plugin load it twice, which duplicates the sidebar

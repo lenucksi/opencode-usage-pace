@@ -181,7 +181,7 @@ export function UsageBlock(props: {
 }
 
 export default Plugin.define({
-  id: "local.ccusage",
+  id: "opencode.usage-pace",
   setup(context) {
     const [local, setLocal] = createSignal<LocalUsage>()
     const [remote, setRemote] = createSignal<ConsoleUsage>()
@@ -352,7 +352,7 @@ export default Plugin.define({
           mode: "global",
           commands: [
             {
-              id: "ccusage.open",
+              id: "usage-pace.open",
               title: "Usage and billing",
               group: "System",
               slash: { name: "ccusage" },

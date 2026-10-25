@@ -1,5 +1,5 @@
 {
-  "name": "opencode-usage-pace",
+  "name": "@lenucksi/opencode-usage-pace",
   "version": "0.1.0",
   "description": "Usage, billed costs and the OpenCode Go allowance in the TUI sidebar, with a burn-pace projection and cache economics.",
   "type": "module",
@@ -50,5 +50,9 @@
     "@types/bun": "^1.4.4",
     "bun-types": "^1.4.3",
     "solid-js": "^1.9.15"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "staging"
   }
 }

@@ -54,6 +54,7 @@ floors live in `scripts/gate.ts`, which reads the summary Bun prints.
 
 ## Release
 
+`package.json` sets `publishConfig.tag = "staging"`, so even a bare `bun publish` cannot replace `latest`.
 `bun run publish:staging` publishes the current version under the `staging` dist-tag and then asks the registry
 whether the version is really there; `bun run publish:latest` does the same for `latest`. Publishing needs a valid token
 in `~/.npmrc` (`//registry.npmjs.org/:_authToken=...`).
