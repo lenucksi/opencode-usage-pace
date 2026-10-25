@@ -169,8 +169,12 @@ export function axisMoney(value: number) {
   return `$${value.toFixed(2)}`
 }
 
-/** A day as the chart's x axis names it, or nothing when the entry is missing. */
-export function dayLabel(date: string | undefined) {
+/** A day as the chart's x axis names it in the runtime's locale, or nothing when the entry is missing. */
+export function dayLabel(date: string | undefined, locale?: string) {
   if (!date) return ""
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  })
 }

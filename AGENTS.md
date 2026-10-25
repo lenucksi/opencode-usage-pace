@@ -69,5 +69,8 @@ npmjs.com. Nothing is installable until the approval.
 - The code style is the formatted result of `bun fmt` (120 columns, no semicolons, double quotes). Run it, do not
   hand-match it.
 - Prefer early returns over `else`, `const` over `let`, and array methods over loops with accumulators.
+- Dates and times follow the runtime locale (12h/24h and day order come from the system); numbers and money stay
+  `en-US` so columns line up. Never hardcode a locale for a date, and normalise the narrow no-break space some
+  locales put before AM/PM.
 - Comments explain constraints and surprises, not what the next line does.
 - Suppress an `aislop` finding only with a reason: `// aislop-ignore-next-line <rule> -- <why>`.
