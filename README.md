@@ -153,11 +153,37 @@ budget's cap is drawn as `╌`; Go has only per-model allowances, so no dollar c
 | Daily billed series         | `GET …/api/usage/cost-by-day?range=30d&bucket=day`                     |
 | Per-model rows              | `GET …/api/usage/models?range=…&pageSize=100&page=N`                   |
 | Go allowance                | `GET https://opencode.ai/zen/go/v1/usage`                              |
+| Go usage today              | `GET …/api/activity/go`                                                |
 | Workspace budgets           | `GET …/api/policies/current-budgets`                                   |
+| Recent requests             | `GET …/api/request-logs?limit=20`                                      |
+| Project totals              | `GET …/api/usage/cost-by-project?range=…`                              |
+| CSV export                  | `GET …/api/v2/usage/export?range=…`                                    |
 
 The Console routes are not documented and can change without notice; the plugin then hides the affected block and
 keeps showing the local one. There is no credits-balance endpoint — `/api/billing/account` returns only a credit
 limit, and the drawer routes answer 403 — so prepaid balance is not shown.
+
+In October 2026 the Console replaced Overview, Usage, Leaderboard, Logs and Audit with a single **Activity** page.
+Its `/api/activity/usage?view=workspace|personal` view reports cost, tokens and requests for the current month; for
+a Go workspace it deliberately stays at zero because Go is accounted separately in `/api/activity/go`. That view
+carries today's token total but only request counts per model, so the per-model token table still comes from
+`/api/usage/models`. The plugin reads the Go view for the today line and keeps the older summary endpoints for the
+24h, 7d and 30d billed rows. The daily series carries its own `totalTokens`, which the plugin keeps alongside the
+cost even though the sparkline stays cost-based.
+
+Since November 2026 the summary also carries `services` (web search, agent sandbox and box, with requests and cost
+but no model tokens) and the models endpoint tags `subscription` rows. Subscription requests from Claude Code and
+Codex on a member's own plan count real tokens at $0; they are marked `(sub)` in the model table instead of being
+presented as free inference. `comparison=true` adds previous-period totals, shown as a delta on the full page. The
+newer `/api/v2/budget-policies` and `/api/v2/budgets/members` routes answer 403 without an admin role, so the
+plugin still reads the workspace's effective budgets from `/api/policies/current-budgets`, where it honours
+`picked`, `scope` and `per` instead of guessing from the remaining amount. `/api/usage/cost-by-project` is not
+enabled in every workspace; the project section simply stays hidden when the Console answers 404.
+
+If the local today row ever reads zero while the month's activity already counts today's steps, the plugin retries
+that window once instead of caching a misleading zero for five minutes. The chevron on each of the local block's
+today, 7d and 30d rows expands that range's input, output, reasoning and cache read/write counts directly beneath
+it; one range is open at a time. The headline keeps fresh tokens so cache traffic does not dominate it.
 
 ## Limits
 

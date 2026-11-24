@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { billed, count, dataDirectory, meter, readBudgets, readCredential, readModelsPage } from "../src/data"
+import { billed, readBudgets, readCostByProject, readGoToday, readModelsPage, readRequestLogs } from "../src/console"
+import { count, dataDirectory, dayKey, meter, readCredential } from "../src/data"
 
 const dir = () => mkdtempSync(path.join(tmpdir(), "usage-pace-"))
 
@@ -64,6 +65,23 @@ describe("billed", () => {
     expect(billed(undefined)).toBeUndefined()
     expect(billed("nope")).toBeUndefined()
     expect(billed({ totalCostMicroCents: "abc" })!.cost).toBe(0)
+  })
+
+  test("keeps the previous period and the separate service line items", () => {
+    const value = billed({
+      totalInputTokens: "10",
+      comparison: { previous: { totalTokens: "25" } },
+      services: [
+        { service: "web-search", totalRequests: "3", totalCostMicroCents: "100000000" },
+        { service: "box" },
+        null,
+      ],
+    })!
+    expect(value.previousTokens).toBe(25)
+    expect(value.services).toHaveLength(2)
+    expect(value.services[0]).toEqual({ service: "web-search", requests: 3, cost: 1 })
+    expect(value.services[1]).toEqual({ service: "box", requests: 0, cost: 0 })
+    expect(billed({ comparison: {} })!.previousTokens).toBeUndefined()
   })
 })
 
@@ -134,6 +152,76 @@ describe("readModelsPage", () => {
   test("falls back to a single page for junk", () => {
     expect(readModelsPage(undefined)).toEqual({ rows: [], pages: 1 })
     expect(readModelsPage({ pageInfo: { pageCount: "x" } })).toEqual({ rows: [], pages: 1 })
+  })
+})
+
+describe("dayKey", () => {
+  test("uses the given timezone for the host's YYYY-MM-DD key", () => {
+    const time = Date.parse("2026-11-24T23:30:00.000Z")
+    expect(dayKey(time, "UTC")).toBe("2026-11-24")
+    expect(dayKey(time, "Europe/Berlin")).toBe("2026-11-25")
+  })
+})
+
+describe("readGoToday", () => {
+  const today = new Date().toISOString().slice(0, 10)
+
+  test("reads the last entry for the current UTC day", () => {
+    expect(
+      readGoToday({
+        daily: [
+          { date: "2020-01-01", totalTokens: "1", totalRequests: "1" },
+          { date: today, totalTokens: "10", totalRequests: "2" },
+          { date: today, totalTokens: "12", totalRequests: "3" },
+        ],
+      }),
+    ).toEqual({ date: today, tokens: 12, requests: 3 })
+  })
+
+  test("skips payloads without today or without a daily list", () => {
+    expect(readGoToday(undefined)).toBeUndefined()
+    expect(readGoToday({})).toBeUndefined()
+    expect(readGoToday({ daily: [{ date: "2020-01-01", totalTokens: "1" }] })).toBeUndefined()
+    expect(readGoToday({ daily: [null, { date: today }] })).toEqual({ date: today, tokens: 0, requests: 0 })
+  })
+})
+
+describe("readRequestLogs", () => {
+  test("keeps the log columns the page shows", () => {
+    const rows = readRequestLogs({
+      items: [
+        {
+          model: "hy4-flash-free",
+          outcome: "failed",
+          durationMs: 1200,
+          timeToFirstTokenMs: 300,
+          inputTokens: "10",
+          cacheReadTokens: "20",
+        },
+        { model: 7 },
+      ],
+    })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toEqual({
+      model: "hy4-flash-free",
+      outcome: "failed",
+      durationMs: 1200,
+      firstTokenMs: 300,
+      input: 10,
+      cacheRead: 20,
+    })
+    expect(readRequestLogs(undefined)).toEqual([])
+    expect(readRequestLogs({ items: {} })).toEqual([])
+  })
+})
+
+describe("readCostByProject", () => {
+  test("reads project names, tokens and cost", () => {
+    const rows = readCostByProject({
+      rows: [{ project: { name: "app" }, totalTokens: "100", totalCostMicroCents: "250000000" }, { project: {} }],
+    })
+    expect(rows).toEqual([{ name: "app", tokens: 100, cost: 2.5 }])
+    expect(readCostByProject(undefined)).toEqual([])
   })
 })
 

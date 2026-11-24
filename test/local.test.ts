@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { credential, loadLocal, type StatsClient, type StatsInfo } from "../src/data"
+import { credential, dayKey, loadLocal, type StatsClient, type StatsInfo } from "../src/data"
 
 const dir = () => mkdtempSync(path.join(tmpdir(), "usage-pace-local-"))
 
@@ -57,6 +57,9 @@ describe("loadLocal", () => {
     // The sparkline keeps the last fourteen days and counts every token category.
     expect(usage.days).toHaveLength(14)
     expect(usage.days.at(-1)!.weight).toBe(111)
+    // The headline stays fresh-only; the breakdown keeps every category for the expandable rows.
+    expect(usage.detail.today).toEqual(tokens(100, 10, 5))
+    expect(usage.detail.month.cache.write).toBe(0)
   })
 
   test("falls back to steps for a server that predates per-day tokens", async () => {
@@ -72,6 +75,48 @@ describe("loadLocal", () => {
       ]),
     )
     expect(usage.days).toEqual([{ date: "2026-01-01", weight: 7 }])
+  })
+
+  test("retries an empty today when the month's activity already counts today", async () => {
+    const answers: Answer[] = [
+      { tokens: tokens(0, 0, 0), cost: 0, activity: [] },
+      { tokens: tokens(20, 2, 1), cost: 0, activity: [] },
+      {
+        tokens: tokens(30, 3, 1),
+        cost: 0,
+        activity: [
+          {
+            date: dayKey(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"),
+            steps: 4,
+          },
+        ],
+      },
+      { tokens: tokens(100, 10, 5), cost: 0, activity: [] },
+    ]
+    let call = 0
+    const retrying: StatsClient = {
+      session: {
+        stats: async () => {
+          const answer = answers[call++]!
+          return { tokens: answer.tokens, cost: answer.cost, activity: answer.activity }
+        },
+      },
+    }
+    const usage = await loadLocal(retrying)
+    expect(call).toBe(4)
+    expect(usage.today.tokens).toBe(110)
+    expect(usage.detail.today).toEqual(tokens(100, 10, 5))
+  })
+
+  test("accepts a genuine zero when the month has no entry for today", async () => {
+    const usage = await loadLocal(
+      client([
+        { tokens: tokens(0, 0, 0), cost: 0, activity: [] },
+        { tokens: tokens(20, 2, 1), cost: 0, activity: [] },
+        { tokens: tokens(30, 3, 1), cost: 0, activity: [{ date: "2020-01-01", steps: 4 }] },
+      ]),
+    )
+    expect(usage.today.tokens).toBe(0)
   })
 })
 

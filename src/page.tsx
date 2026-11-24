@@ -3,7 +3,8 @@
 import type { Plugin } from "@opencode/plugin/tui"
 import { createMemo, createResource, For, Show } from "solid-js"
 import { axisMoney, burnChart, burns, dayLabel, sparkline } from "./chart"
-import { cacheShare, loadModels, RANGES, SPARK_DAYS, WINDOWS, type Billed, type ConsoleUsage, type Range } from "./data"
+import { loadCostByProject, loadModels, loadRequestLogs } from "./console"
+import { cacheShare, RANGES, SPARK_DAYS, WINDOWS, type Billed, type ConsoleUsage, type Range } from "./data"
 import { dollars, duration, reset, tokens } from "./format"
 import { pace, pressure, pressureColor, type Samples } from "./pace"
 import { runLine } from "./rows"
@@ -103,7 +104,17 @@ export function CcusagePage(props: {
     () => props.range,
     (value) => loadModels(value).catch(() => []),
   )
+  const [logs] = createResource(
+    () => props.range,
+    () => loadRequestLogs().catch(() => []),
+  )
+  const [projects] = createResource(
+    () => props.range,
+    (value) => loadCostByProject(value).catch(() => []),
+  )
   const session = createMemo(() => sessionSplit(props.context, props.sessionID))
+  const recent = () => logs() ?? []
+  const projectRows = () => projects() ?? []
   const total = () => props.billed?.[props.range]
   const burn = createMemo(() => burns(props.remote))
   const chip = (value: Range, index: number) => {
@@ -163,6 +174,22 @@ export function CcusagePage(props: {
                 <text fg={theme.text.muted}>
                   {`cache explains ${cacheShare(value().input, value().cacheRead, value().cacheWrite).toFixed(1)}% of input tokens`}
                 </text>
+                <Show when={value().previousTokens !== undefined}>
+                  <text fg={theme.text.muted}>
+                    {`vs previous period  ${tokens.format(value().previousTokens!)} tok · ${
+                      value().previousTokens === 0 || value().tokens === 0
+                        ? "—"
+                        : `${(((value().tokens - value().previousTokens!) / value().previousTokens!) * 100).toFixed(0)}%`
+                    }`}
+                  </text>
+                </Show>
+                <Show when={value().services.length > 0}>
+                  <text fg={theme.text.muted}>
+                    {`services  ${value()
+                      .services.map((item) => `${item.service} ${item.requests} req`)
+                      .join(" · ")}`}
+                  </text>
+                </Show>
                 <Show when={props.remote && props.remote.days.length > 0}>
                   <text fg={theme.text.base}>
                     {"last 14 days  "}
@@ -258,7 +285,7 @@ export function CcusagePage(props: {
                   <text fg={theme.text.base}>
                     {cells(
                       [
-                        row.model,
+                        row.subscription ? `${row.model} (sub)` : row.model,
                         row.requests,
                         tokens.format(row.input),
                         tokens.format(row.output),
@@ -276,6 +303,39 @@ export function CcusagePage(props: {
               </Show>
             </Show>
           </box>
+          <Show when={!logs.loading && recent().length > 0}>
+            <box flexDirection="column">
+              <text fg={theme.text.base}>
+                <b>Requests</b>
+                <span style={{ fg: theme.text.muted }}>
+                  {` · last ${recent().length} · ${recent().filter((row) => row.outcome !== "succeeded").length} failed`}
+                </span>
+              </text>
+              <For each={recent().slice(0, 3)}>
+                {(row) => (
+                  <text fg={theme.text.muted}>
+                    {`${row.model.slice(0, 24).padEnd(24)} ${row.outcome.slice(0, 9).padEnd(9)} ${Math.round(
+                      row.durationMs,
+                    )}ms · in ${tokens.format(row.input)} · cache ${tokens.format(row.cacheRead)}`}
+                  </text>
+                )}
+              </For>
+            </box>
+          </Show>
+          <Show when={!projects.loading && projectRows().length > 0}>
+            <box flexDirection="column">
+              <text fg={theme.text.base}>
+                <b>Projects</b>
+              </text>
+              <For each={projectRows().slice(0, 5)}>
+                {(row) => (
+                  <text fg={theme.text.muted}>
+                    {`${row.name.slice(0, 30).padEnd(30)} ${tokens.format(row.tokens)} tok · ${dollars.format(row.cost)}`}
+                  </text>
+                )}
+              </For>
+            </box>
+          </Show>
           <Show when={props.remote?.go}>
             {(go) => (
               <box flexDirection="column">
@@ -302,6 +362,13 @@ export function CcusagePage(props: {
                     )
                   }}
                 </For>
+                <Show when={props.remote?.goToday}>
+                  {(today) => (
+                    <text fg={theme.text.muted}>
+                      {`today    ${tokens.format(today().tokens)} tok · ${today().requests} requests`}
+                    </text>
+                  )}
+                </Show>
               </box>
             )}
           </Show>

@@ -42,6 +42,24 @@ export function Header(props: {
   )
 }
 
+/** A value row that folds its own breakdown out directly underneath it. */
+export function ExpandableRow(props: {
+  context: Plugin.Context
+  label: string
+  value: string
+  open: boolean
+  onToggle: () => void
+}) {
+  return (
+    <box flexDirection="row" onMouseDown={props.onToggle}>
+      <text fg={props.context.theme.text.muted}>
+        {`${props.label} ${props.open ? "▼" : "▶"}`.padEnd(9)}
+        <span style={{ fg: props.context.theme.text.base }}>{props.value}</span>
+      </text>
+    </box>
+  )
+}
+
 /** The way into the full page, since a sidebar can only ever show the headlines. */
 export function Details(props: { context: Plugin.Context; onOpen: () => void }) {
   return (

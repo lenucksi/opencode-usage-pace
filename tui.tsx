@@ -2,9 +2,8 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal, For, Show } from "solid-js"
 import { sparkline } from "./src/chart"
+import { loadBilled, loadConsole } from "./src/console"
 import {
-  loadBilled,
-  loadConsole,
   loadLocal,
   cacheShare,
   RANGES,
@@ -15,17 +14,42 @@ import {
   type ConsoleUsage,
   type LocalUsage,
   type Range,
+  type TokenCounts,
 } from "./src/data"
 import { dollars, duration, reset, tokens } from "./src/format"
 import { pace, pressure, pressureColor, type Samples } from "./src/pace"
 import { CcusagePage } from "./src/page"
-import { Details, Header, Row } from "./src/rows"
+import { Details, ExpandableRow, Header, Row } from "./src/rows"
 
 /** Three ranges against one large session database are expensive, so spend moves are batched and cached. */
 const STATS_TTL = 5 * 60_000
 const CONSOLE_TTL = 60_000
 const DEBOUNCE = 3_000
 const SAMPLE_LIMIT = 120
+
+/** The five categories behind one range headline, aligned under its row. */
+function Breakdown(props: { context: Plugin.Context; counts: TokenCounts }) {
+  return (
+    <For
+      each={
+        [
+          ["input", props.counts.input],
+          ["output", props.counts.output],
+          ["reason", props.counts.reasoning],
+          ["cache r", props.counts.cache.read],
+          ["cache w", props.counts.cache.write],
+        ] as const
+      }
+    >
+      {([label, value]) => (
+        <text fg={props.context.theme.text.muted}>
+          {`  ${label}`.padEnd(9)}
+          <span style={{ fg: props.context.theme.text.base }}>{tokens.format(value)}</span>
+        </text>
+      )}
+    </For>
+  )
+}
 
 export function UsageBlock(props: {
   context: Plugin.Context
@@ -37,10 +61,17 @@ export function UsageBlock(props: {
   onOpen: () => void
 }) {
   const theme = props.context.theme
-  const [view, updateView] = props.context.storage.store("view", { initial: { usage: true, billed: true, go: true } })
+  const [view, updateView] = props.context.storage.store("view", {
+    initial: { usage: true, billed: true, go: true, openRange: "" },
+  })
   const toggle = (section: "usage" | "billed" | "go") => {
     void updateView((draft) => {
       draft[section] = !draft[section]
+    }).catch(() => undefined)
+  }
+  const toggleRange = (range: "today" | "week" | "month") => {
+    void updateView((draft) => {
+      draft.openRange = draft.openRange === range ? "" : range
     }).catch(() => undefined)
   }
   const spent = (value: Bucket) => `${tokens.format(value.tokens)} tok · ${dollars.format(value.cost)}`
@@ -58,9 +89,36 @@ export function UsageBlock(props: {
               onToggle={() => toggle("usage")}
             />
             <Show when={view.usage}>
-              <Row context={props.context} label="today" value={spent(usage().today)} />
-              <Row context={props.context} label="7 days" value={spent(usage().week)} />
-              <Row context={props.context} label="30 days" value={spent(usage().month)} />
+              <ExpandableRow
+                context={props.context}
+                label="today"
+                value={spent(usage().today)}
+                open={view.openRange === "today"}
+                onToggle={() => toggleRange("today")}
+              />
+              <Show when={view.openRange === "today"}>
+                <Breakdown context={props.context} counts={usage().detail.today} />
+              </Show>
+              <ExpandableRow
+                context={props.context}
+                label="7 days"
+                value={spent(usage().week)}
+                open={view.openRange === "week"}
+                onToggle={() => toggleRange("week")}
+              />
+              <Show when={view.openRange === "week"}>
+                <Breakdown context={props.context} counts={usage().detail.week} />
+              </Show>
+              <ExpandableRow
+                context={props.context}
+                label="30 days"
+                value={spent(usage().month)}
+                open={view.openRange === "month"}
+                onToggle={() => toggleRange("month")}
+              />
+              <Show when={view.openRange === "month"}>
+                <Breakdown context={props.context} counts={usage().detail.month} />
+              </Show>
               <text fg={theme.text.muted}>
                 {"cache".padEnd(9)}
                 <span style={{ fg: theme.text.base }}>
@@ -151,6 +209,15 @@ export function UsageBlock(props: {
                       )
                     }}
                   </For>
+                  <Show when={state().goToday}>
+                    {(today) => (
+                      <Row
+                        context={props.context}
+                        label="today"
+                        value={`${tokens.format(today().tokens)} tok · ${today().requests} req`}
+                      />
+                    )}
+                  </Show>
                 </Show>
               </>
             )}
@@ -169,7 +236,11 @@ export function UsageBlock(props: {
                 context={props.context}
                 label="left"
                 color={pressureColor(props.context.theme, pressure(used, budget.left <= 0, undefined))}
-                value={`${dollars.format(Math.max(0, budget.left))} of ${dollars.format(budget.limit)} · ${reset(budget.resetsAt)}`}
+                value={`${dollars.format(Math.max(0, budget.left))} of ${dollars.format(budget.limit)}${
+                  budget.scope === undefined
+                    ? ""
+                    : ` · ${budget.scope}${budget.per === undefined ? "" : `/${budget.per}`}`
+                } · ${reset(budget.resetsAt)}`}
               />
             )
           }}
@@ -222,10 +293,14 @@ export default Plugin.define({
           wantConsole ? loadConsole().catch(() => undefined) : undefined,
           wantBilled ? loadBilled().catch(() => undefined) : undefined,
         ])
-        statsAt = now
+        // A failed stats fetch must not burn the cache window: retry on the next trigger instead of holding a
+        // possibly empty snapshot for five minutes.
+        if (nextLocal !== undefined) {
+          setLocal(nextLocal)
+          statsAt = now
+        }
         consoleAt = now
         billedAt = now
-        if (nextLocal !== undefined) setLocal(nextLocal)
         // Only a fetch this cycle attempted and lost means the numbers on screen are older than they look.
         setStale((wantConsole && nextConsole === undefined) || (wantBilled && nextBilled === undefined))
         if (nextConsole !== undefined) setRemote(nextConsole)

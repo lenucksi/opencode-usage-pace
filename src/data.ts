@@ -26,6 +26,8 @@ export type LocalUsage = {
   readonly today: Bucket
   readonly week: Bucket
   readonly month: Bucket
+  /** Full category counts behind the headline numbers, for the expandable breakdown. */
+  readonly detail: { readonly today: TokenCounts; readonly week: TokenCounts; readonly month: TokenCounts }
   readonly cache: { readonly read: number; readonly write: number }
   readonly days: readonly Day[]
 }
@@ -44,13 +46,44 @@ export type Billed = {
   readonly cacheRead: number
   readonly cacheWrite: number
   readonly requests: number
+  /** Token total of the previous period, when the Console answers with `comparison=true`. */
+  readonly previousTokens?: number
+  /** Web search, agent sandbox and box: separate line items that carry no model tokens. */
+  readonly services: ReadonlyArray<{ readonly service: string; readonly requests: number; readonly cost: number }>
+}
+
+export type Budget = {
+  readonly left: number
+  readonly limit: number
+  readonly resetsAt: number
+  readonly id?: string
+  readonly scope?: string
+  readonly per?: string
+  readonly picked?: boolean
 }
 
 export type ConsoleUsage = {
   readonly go?: { readonly rolling: Meter; readonly weekly: Meter; readonly monthly: Meter }
-  readonly budgets: ReadonlyArray<{ readonly left: number; readonly limit: number; readonly resetsAt: number }>
-  /** Calendar-day billed cost, oldest first. */
-  readonly days: ReadonlyArray<{ readonly date: string; readonly cost: number }>
+  /** Today's Go tokens and requests; the per-model rows of this view carry requests only. */
+  readonly goToday?: { readonly date: string; readonly tokens: number; readonly requests: number }
+  readonly budgets: ReadonlyArray<Budget>
+  /** Calendar-day billed cost, oldest first; tokens come straight from the Console's daily rollup. */
+  readonly days: ReadonlyArray<{ readonly date: string; readonly cost: number; readonly tokens?: number }>
+}
+
+export type RequestRow = {
+  readonly model: string
+  readonly outcome: string
+  readonly durationMs: number
+  readonly firstTokenMs?: number
+  readonly input: number
+  readonly cacheRead: number
+}
+
+export type ProjectRow = {
+  readonly name: string
+  readonly cost: number
+  readonly tokens: number
 }
 
 export type Credential = {
@@ -62,6 +95,8 @@ export type Credential = {
 export type ModelRow = {
   readonly model: string
   readonly provider: string
+  /** Claude Code / Codex on a member's own subscription: real tokens, billed at zero. */
+  readonly subscription: boolean
   readonly requests: number
   readonly input: number
   readonly output: number
@@ -108,6 +143,18 @@ export function midnight(days: number) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days)
 }
 
+/** The day key the host's stats use: `YYYY-MM-DD` in the same timezone passed to `session.stats`. */
+export function dayKey(time: number, timezone: string) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  })
+  const parts = Object.fromEntries(formatter.formatToParts(time).map((part) => [part.type, part.value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+
 /** The slice of the OpenCode client the local block needs, so this module does not depend on the host's types. */
 export type StatsClient = {
   readonly session: {
@@ -130,12 +177,22 @@ export async function loadLocal(client: StatsClient): Promise<LocalUsage> {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
   const range = (days: number) =>
     client.session.stats({ from: midnight(days).getTime(), to: Date.now(), timezone, tools: "none" })
-  const [today, week, month] = await Promise.all([range(0), range(6), range(29)])
+  const [first, week, month] = await Promise.all([range(0), range(6), range(29)])
+  // A fresh server can answer the first small window with zero while the month already knows about today's steps.
+  // Never show that as a hard zero: retry once, and only then accept it.
+  const todayKey = dayKey(Date.now(), timezone)
+  const usedToday = month.activity.findLast((day) => day.date === todayKey)?.steps ?? 0
+  let today = first
+  if (fresh(today.tokens) === 0 && usedToday > 0) {
+    const retry = await range(0)
+    if (fresh(retry.tokens) > 0) today = retry
+  }
   const cache = month.tokens.cache
   return {
     today: bucket(today),
     week: bucket(week),
     month: bucket(month),
+    detail: { today: today.tokens, week: week.tokens, month: month.tokens },
     cache: { read: cache.read, write: cache.write },
     days: month.activity.slice(-SPARK_DAYS).map((day) => ({
       date: day.date,
@@ -227,125 +284,4 @@ export async function readJson(url: string, headers: Record<string, string>) {
 
 export function consoleHeaders(signIn: Credential) {
   return { authorization: `Bearer ${signIn.access}`, accept: "application/json", "x-org-id": signIn.orgID }
-}
-
-export function billed(summary: unknown): Billed | undefined {
-  if (typeof summary !== "object" || summary === null) return undefined
-  const value = summary as Record<string, unknown>
-  const input = count(value.totalInputTokens)
-  const output = count(value.totalOutputTokens)
-  const cacheRead = count(value.totalCacheReadTokens)
-  const cacheWrite = count(value.totalCacheWrite5mTokens) + count(value.totalCacheWrite1hTokens)
-  return {
-    cost: count(value.totalCostMicroCents) / microcents,
-    input,
-    output,
-    cacheRead,
-    cacheWrite,
-    tokens: input + output + cacheRead + cacheWrite,
-    requests: count(value.totalRequests),
-  }
-}
-
-/** Budgets as `GET /api/policies/current-budgets` describes them, skipping anything this plugin cannot read. */
-export function readBudgets(value: unknown): ConsoleUsage["budgets"] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap((item) => {
-    if (typeof item !== "object" || item === null) return []
-    const budget = item as { limitDollars?: unknown; spentDollars?: unknown; resetsAt?: unknown }
-    if (typeof budget.limitDollars !== "number" || typeof budget.spentDollars !== "number") return []
-    const resetsAt = typeof budget.resetsAt === "string" ? Date.parse(budget.resetsAt) : Number.NaN
-    if (Number.isNaN(resetsAt)) return []
-    return [{ left: budget.limitDollars - budget.spentDollars, limit: budget.limitDollars, resetsAt }]
-  })
-}
-
-export async function loadConsole(): Promise<ConsoleUsage | undefined> {
-  const signIn = credential()
-  if (!signIn) return undefined
-  const authorization = consoleHeaders(signIn)
-  const [go, budgets, history] = await Promise.all([
-    readJson(`${new URL(signIn.server).origin}/zen/go/v1/usage`, {
-      authorization: `Bearer ${signIn.access}`,
-      accept: "application/json",
-      "x-opencode-org-id": signIn.orgID,
-    }),
-    readJson(`${signIn.server}/api/policies/current-budgets`, authorization),
-    readJson(`${signIn.server}/api/usage/cost-by-day?range=30d&bucket=day`, authorization),
-  ])
-  const usage = (go as { usage?: Record<string, unknown> } | undefined)?.usage
-  const rolling = meter(usage?.rolling)
-  const weekly = meter(usage?.weekly)
-  const monthly = meter(usage?.monthly)
-  const limits = readBudgets(budgets)
-  const days = (Array.isArray(history) ? history : []).flatMap((item) => {
-    if (typeof item !== "object" || item === null) return []
-    const day = item as { date?: unknown; totalCostMicroCents?: unknown }
-    if (typeof day.date !== "string") return []
-    return [{ date: day.date.slice(0, 10), cost: count(day.totalCostMicroCents) / microcents }]
-  })
-  if (!rolling || !weekly || !monthly) {
-    if (limits.length === 0 || days.length === 0) return undefined
-    return { budgets: limits.toSorted((a, b) => a.left - b.left), days }
-  }
-  return {
-    go: { rolling, weekly, monthly },
-    budgets: limits.toSorted((a, b) => a.left - b.left),
-    days,
-  }
-}
-
-/** Billed totals per range, kept apart from the local catalog estimate. */
-export async function loadBilled(): Promise<Record<Range, Billed> | undefined> {
-  const signIn = credential()
-  if (!signIn) return undefined
-  const authorization = consoleHeaders(signIn)
-  const [day, week, month] = await Promise.all(
-    RANGES.map((range) => readJson(`${signIn.server}/api/usage/summary?range=${range}`, authorization)),
-  )
-  const entries = [day, week, month].map(billed)
-  if (entries.some((entry) => entry === undefined)) return undefined
-  return { "24h": entries[0]!, "7d": entries[1]!, "30d": entries[2]! }
-}
-
-/** One page of `GET /api/usage/models`, plus how many pages the Console says exist. */
-export function readModelsPage(body: unknown): { rows: ReadonlyArray<ModelRow>; pages: number } {
-  const items = (body as { items?: unknown } | undefined)?.items
-  const pages = Number((body as { pageInfo?: { pageCount?: unknown } } | undefined)?.pageInfo?.pageCount ?? 1)
-  const rows = (Array.isArray(items) ? items : []).flatMap((item) => {
-    if (typeof item !== "object" || item === null) return []
-    const row = item as Record<string, unknown>
-    if (typeof row.model !== "string") return []
-    return [
-      {
-        model: row.model,
-        provider: typeof row.provider === "string" ? row.provider : "",
-        requests: count(row.totalRequests),
-        input: count(row.totalInputTokens),
-        output: count(row.totalOutputTokens),
-        cacheRead: count(row.totalCacheReadTokens),
-        cacheWrite: count(row.totalCacheWrite5mTokens) + count(row.totalCacheWrite1hTokens),
-        cost: count(row.totalCostMicroCents) / microcents,
-      },
-    ]
-  })
-  return { rows, pages: Number.isFinite(pages) && pages > 0 ? pages : 1 }
-}
-
-export async function loadModels(range: Range): Promise<ReadonlyArray<ModelRow>> {
-  const signIn = credential()
-  if (!signIn) return []
-  const page = async (index: number) => {
-    const body = await readJson(
-      `${signIn.server}/api/usage/models?range=${range}&pageSize=100&page=${index}`,
-      consoleHeaders(signIn),
-    )
-    return readModelsPage(body)
-  }
-  // The web UI pages at ten rows; asking for a hundred usually fits, and following pageCount covers the rest.
-  const first = await page(1)
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, Math.min(first.pages, 10) - 1) }, (_, index) => page(index + 2)),
-  )
-  return [...first.rows, ...rest.flatMap((entry) => entry.rows)].toSorted((a, b) => b.cost - a.cost)
 }
