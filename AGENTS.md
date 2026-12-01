@@ -43,12 +43,23 @@ floors live in `scripts/gate.ts`, which reads the summary Bun prints.
 
 - `@opencode/plugin/tui` is provided by the host at runtime. Never add it as a dependency, and never import a second
   copy from `node_modules` — the plugin would then hold a different Solid context than the host.
+- A Console credential has two shapes and both must work: `type: "oauth"` sends `access` plus the org headers, a
+  `type: "key"` sends `key` as the bearer and no org header. Two connected accounts hold two Go allowances, so they are
+  queried and rendered per credential, never merged. The active one (`active = 1`) drives the page.
+- A path that is merely forbidden for the account's method is not an error: `403` or `[]` on budgets means "no dollar
+  policy", and today's tokens come from the documented export instead of the Activity view. A real break
+  (`format changed`, `HTTP 5xx`) is named and keeps the last good values; a silent `$0.00`, an empty model list or a
+  vanished block is a bug, not a graceful default.
 - OpenCode Console endpoints (`/api/usage/*`, `/zen/go/v1/usage`, `/api/policies/current-budgets`) are undocumented and
-  may change. A failure must hide the affected block and keep the local one working.
+  may change. `/api/v2/usage/export` is the documented source for the daily series and today; use it before the web
+  routes.
 - Never invent a dollar cap for OpenCode Go: its allowances are per model. The burn chart draws a cap only for a real
   budget whose reset matches the monthly meter.
-- Money from the local database is catalog list price; money from the Console is what was billed. Keep the two
-  labelled as such; do not add them or present either as the other.
+- The local database has no usable money for a Go subscription (messages store `cost = 0`), so the local block shows
+  tokens only. Catalog list price is an estimate and is labelled with `~`; Console money is what was billed. Keep them
+  labelled; never add them or present either as the other.
+- The per-provider split comes from `session_v2` (milliseconds); the per-message table would be exact but costs seconds.
+  Shares are scaled to the exact `session.stats` headline so the rows add up.
 - A pace is only projected from a baseline older than five minutes and only when the limit lands before the reset that
   would clear it.
 

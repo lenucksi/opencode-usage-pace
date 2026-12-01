@@ -158,7 +158,7 @@ describe("credential", () => {
       // The newer file wins the sort, so the older-but-usable one must be reached by fallback. Pick times an hour
       // apart so filesystem timestamp resolution cannot blur the order.
       utimesSync(usable, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000))
-      expect(credential()?.access).toBe("older")
+      expect(credential()?.secret).toBe("older")
     })
   })
 
@@ -169,7 +169,7 @@ describe("credential", () => {
       const newer = path.join(root, "opencode-dev.db")
       write(newer, { type: "oauth", access: "newer", expires: Date.now() + day })
       utimesSync(older, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000))
-      expect(credential()?.access).toBe("newer")
+      expect(credential()?.secret).toBe("newer")
     })
   })
 
@@ -178,7 +178,7 @@ describe("credential", () => {
       const file = path.join(root, "explicit.db")
       write(file, { type: "oauth", access: "explicit", expires: Date.now() + day })
       process.env.OPENCODE_DB = file
-      expect(credential()?.access).toBe("explicit")
+      expect(credential()?.secret).toBe("explicit")
     })
   })
 

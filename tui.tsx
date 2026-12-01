@@ -1,25 +1,24 @@
 // aislop-ignore-next-line ai-slop/hallucinated-import -- provided by the OpenCode host at runtime, never installed
 import { Plugin } from "@opencode/plugin/tui"
-import { createSignal, For, Show } from "solid-js"
-import { sparkline } from "./src/chart"
+import { createSignal } from "solid-js"
 import { loadBilled, loadConsole } from "./src/console"
 import {
+  consoleClient,
+  credentials,
   loadLocal,
-  cacheShare,
+  midnight,
+  usable,
   RANGES,
-  SPARK_DAYS,
   WINDOWS,
-  type Billed,
-  type Bucket,
+  type Account,
   type ConsoleUsage,
   type LocalUsage,
+  type Billed,
   type Range,
-  type TokenCounts,
 } from "./src/data"
-import { dollars, duration, reset, tokens } from "./src/format"
-import { pace, pressure, pressureColor, type Samples } from "./src/pace"
 import { CcusagePage } from "./src/page"
-import { Details, ExpandableRow, Header, Row } from "./src/rows"
+import { UsageBlock } from "./src/sidebar"
+import { localSince, readLocalSessions, type LocalModelUsage } from "./src/local"
 
 /** Three ranges against one large session database are expensive, so spend moves are batched and cached. */
 const STATS_TTL = 5 * 60_000
@@ -27,236 +26,14 @@ const CONSOLE_TTL = 60_000
 const DEBOUNCE = 3_000
 const SAMPLE_LIMIT = 120
 
-/** The five categories behind one range headline, aligned under its row. */
-function Breakdown(props: { context: Plugin.Context; counts: TokenCounts }) {
-  return (
-    <For
-      each={
-        [
-          ["input", props.counts.input],
-          ["output", props.counts.output],
-          ["reason", props.counts.reasoning],
-          ["cache r", props.counts.cache.read],
-          ["cache w", props.counts.cache.write],
-        ] as const
-      }
-    >
-      {([label, value]) => (
-        <text fg={props.context.theme.text.muted}>
-          {`  ${label}`.padEnd(9)}
-          <span style={{ fg: props.context.theme.text.base }}>{tokens.format(value)}</span>
-        </text>
-      )}
-    </For>
-  )
-}
-
-export function UsageBlock(props: {
-  context: Plugin.Context
-  local: () => LocalUsage | undefined
-  remote: () => ConsoleUsage | undefined
-  billed: () => Record<Range, Billed> | undefined
-  samples: () => Samples
-  stale: () => boolean
-  onOpen: () => void
-}) {
-  const theme = props.context.theme
-  const [view, updateView] = props.context.storage.store("view", {
-    initial: { usage: true, billed: true, go: true, openRange: "" },
-  })
-  const toggle = (section: "usage" | "billed" | "go") => {
-    void updateView((draft) => {
-      draft[section] = !draft[section]
-    }).catch(() => undefined)
-  }
-  const toggleRange = (range: "today" | "week" | "month") => {
-    void updateView((draft) => {
-      draft.openRange = draft.openRange === range ? "" : range
-    }).catch(() => undefined)
-  }
-  const spent = (value: Bucket) => `${tokens.format(value.tokens)} tok · ${dollars.format(value.cost)}`
-  const money = (value: Billed) => `${dollars.format(value.cost)} · ${tokens.format(value.tokens)} tok`
-  return (
-    <box>
-      <Show when={props.local()}>
-        {(usage) => (
-          <>
-            <Header
-              context={props.context}
-              label="Usage · list"
-              open={view.usage}
-              summary={`today ${tokens.format(usage().today.tokens)} tok`}
-              onToggle={() => toggle("usage")}
-            />
-            <Show when={view.usage}>
-              <ExpandableRow
-                context={props.context}
-                label="today"
-                value={spent(usage().today)}
-                open={view.openRange === "today"}
-                onToggle={() => toggleRange("today")}
-              />
-              <Show when={view.openRange === "today"}>
-                <Breakdown context={props.context} counts={usage().detail.today} />
-              </Show>
-              <ExpandableRow
-                context={props.context}
-                label="7 days"
-                value={spent(usage().week)}
-                open={view.openRange === "week"}
-                onToggle={() => toggleRange("week")}
-              />
-              <Show when={view.openRange === "week"}>
-                <Breakdown context={props.context} counts={usage().detail.week} />
-              </Show>
-              <ExpandableRow
-                context={props.context}
-                label="30 days"
-                value={spent(usage().month)}
-                open={view.openRange === "month"}
-                onToggle={() => toggleRange("month")}
-              />
-              <Show when={view.openRange === "month"}>
-                <Breakdown context={props.context} counts={usage().detail.month} />
-              </Show>
-              <text fg={theme.text.muted}>
-                {"cache".padEnd(9)}
-                <span style={{ fg: theme.text.base }}>
-                  {`${tokens.format(usage().cache.read)} read · ${tokens.format(usage().cache.write)} write`}
-                </span>
-              </text>
-              <text fg={theme.text.muted}>
-                {`${SPARK_DAYS} days`.padEnd(9)}
-                {sparkline(usage().days)}
-              </text>
-            </Show>
-          </>
-        )}
-      </Show>
-      <Show when={props.billed()}>
-        {(value) => (
-          <>
-            <Header
-              context={props.context}
-              label="Billed"
-              open={view.billed}
-              summary={`today ${dollars.format(value()["24h"].cost)}`}
-              note={props.stale() ? "stale" : undefined}
-              onToggle={() => toggle("billed")}
-            />
-            <Show when={view.billed}>
-              <Row context={props.context} label="24h" value={money(value()["24h"])} />
-              <Row context={props.context} label="7 days" value={money(value()["7d"])} />
-              <Row context={props.context} label="30 days" value={money(value()["30d"])} />
-              <text fg={theme.text.muted}>
-                {"cache".padEnd(9)}
-                <span style={{ fg: theme.text.base }}>
-                  {`${cacheShare(value()["30d"].input, value()["30d"].cacheRead, value()["30d"].cacheWrite).toFixed(
-                    1,
-                  )}% of input · ${tokens.format(value()["30d"].cacheRead)}`}
-                </span>
-              </text>
-              <Show when={props.remote()}>
-                {(console) => (
-                  <Show when={console().days.length > 0}>
-                    <text fg={theme.text.muted}>
-                      {`${SPARK_DAYS} days`.padEnd(9)}
-                      {sparkline(
-                        console()
-                          .days.slice(-SPARK_DAYS)
-                          .map((day) => ({ weight: day.cost })),
-                      )}
-                    </text>
-                  </Show>
-                )}
-              </Show>
-            </Show>
-          </>
-        )}
-      </Show>
-      <Show when={props.remote()}>
-        {(state) => (
-          <Show when={state().go}>
-            {(go) => (
-              <>
-                <Header
-                  context={props.context}
-                  label="Go"
-                  open={view.go}
-                  summary={`rolling ${go().rolling.percent}%`}
-                  summaryColor={pressureColor(
-                    theme,
-                    pressure(
-                      go().rolling.percent,
-                      go().rolling.limited,
-                      pace("rolling", go().rolling, props.samples()),
-                    ),
-                  )}
-                  onToggle={() => toggle("go")}
-                />
-                <Show when={view.go}>
-                  <For each={WINDOWS}>
-                    {(window) => {
-                      const value = () => go()[window]
-                      const eta = () => pace(window, value(), props.samples())
-                      return (
-                        <Row
-                          context={props.context}
-                          label={window}
-                          color={pressureColor(props.context.theme, pressure(value().percent, value().limited, eta()))}
-                          value={`${value().percent}% · ${eta() === undefined ? reset(value().resetsAt) : `100% in ${duration(eta()!)}`}`}
-                        />
-                      )
-                    }}
-                  </For>
-                  <Show when={state().goToday}>
-                    {(today) => (
-                      <Row
-                        context={props.context}
-                        label="today"
-                        value={`${tokens.format(today().tokens)} tok · ${today().requests} req`}
-                      />
-                    )}
-                  </Show>
-                </Show>
-              </>
-            )}
-          </Show>
-        )}
-      </Show>
-      <Show when={props.remote()?.go === undefined && props.remote()?.budgets.length}>
-        <text fg={theme.text.base}>
-          <b>Limit</b>
-        </text>
-        <For each={props.remote()?.budgets ?? []}>
-          {(budget) => {
-            const used = budget.limit === 0 ? 100 : (1 - budget.left / budget.limit) * 100
-            return (
-              <Row
-                context={props.context}
-                label="left"
-                color={pressureColor(props.context.theme, pressure(used, budget.left <= 0, undefined))}
-                value={`${dollars.format(Math.max(0, budget.left))} of ${dollars.format(budget.limit)}${
-                  budget.scope === undefined
-                    ? ""
-                    : ` · ${budget.scope}${budget.per === undefined ? "" : `/${budget.per}`}`
-                } · ${reset(budget.resetsAt)}`}
-              />
-            )
-          }}
-        </For>
-      </Show>
-      <Details context={props.context} onOpen={props.onOpen} />
-    </box>
-  )
-}
-
 export default Plugin.define({
   id: "opencode.usage-pace",
   setup(context) {
     const [local, setLocal] = createSignal<LocalUsage>()
     const [remote, setRemote] = createSignal<ConsoleUsage>()
-    const [billed, setBilled] = createSignal<Record<Range, Billed>>()
+    const [billed, setBilled] = createSignal<Record<string, Record<Range, Billed>>>()
+    const [localModels, setLocalModels] = createSignal<Record<Range, LocalModelUsage[]>>()
+    const [accounts, setAccounts] = createSignal<readonly Account[]>([])
     const [range, setRange] = createSignal<Range>("24h")
     const [sampleStore, setSamples] = context.storage.store("samples", {
       initial: {
@@ -275,6 +52,39 @@ export default Plugin.define({
     let timer: ReturnType<typeof setTimeout> | undefined
     const [stale, setStale] = createSignal(false)
 
+    /**
+     * Every Console account this machine can talk to: the credentials in the database, labelled with the names the host
+     * shows in `/connect`. Two accounts can hold two Go allowances, so both are kept instead of picking one.
+     */
+    const consoleAccounts = (): Account[] => {
+      const integration = context.data.location.integration.list()?.find((item) => item.id === "opencode")
+      // The host fills its connection list asynchronously; ask once so the blocks show account names, not fallbacks.
+      if (integration === undefined) void context.data.location.integration.sync().catch(() => undefined)
+      const labels = new Map<string, string>(
+        (integration?.connections ?? []).flatMap((connection) =>
+          connection.type === "credential" ? [[connection.id, connection.label] as const] : [],
+        ),
+      )
+      return credentials()
+        .filter(usable)
+        .map((credential) => ({
+          credential,
+          label: labels.get(credential.id) ?? (credential.kind === "oauth" ? "device sign-in" : "API key"),
+          active: credential.active,
+        }))
+    }
+
+    /** The local message table, split into the same three ranges the sidebar shows. */
+    const localRanges = (): Record<Range, LocalModelUsage[]> => {
+      const sessions = readLocalSessions(29)
+      const since = (back: number) => midnight(back).getTime()
+      return {
+        "24h": localSince(sessions, since(0)),
+        "7d": localSince(sessions, since(6)),
+        "30d": localSince(sessions, since(29)),
+      }
+    }
+
     const refresh = async () => {
       // A trigger that arrives mid-refresh is remembered, not dropped: Console moves while a stats query runs.
       if (running) {
@@ -288,23 +98,47 @@ export default Plugin.define({
       const wantBilled = now - billedAt > CONSOLE_TTL
       try {
         // Keep the last good numbers on screen when a source fails; the next trigger retries after the cache window.
-        const [nextLocal, nextConsole, nextBilled] = await Promise.all([
+        const signIns = consoleAccounts()
+        const [nextLocal, consoles, billedEntries] = await Promise.all([
           wantStats ? loadLocal(context.client).catch(() => undefined) : undefined,
-          wantConsole ? loadConsole().catch(() => undefined) : undefined,
-          wantBilled ? loadBilled().catch(() => undefined) : undefined,
+          wantConsole
+            ? Promise.all(
+                signIns.map((account) => loadConsole(consoleClient(account.credential)).catch(() => undefined)),
+              )
+            : undefined,
+          wantBilled
+            ? Promise.all(
+                signIns.map((account) => loadBilled(consoleClient(account.credential)).catch(() => undefined)),
+              )
+            : undefined,
         ])
+        const nextAccounts =
+          consoles === undefined ? undefined : signIns.map((account, index) => ({ ...account, usage: consoles[index] }))
+        // The page follows the active account only: borrowing another account's numbers mixes two allowances.
+        const nextConsole = nextAccounts?.find((account) => account.active)?.usage
+        const nextBilled =
+          billedEntries === undefined
+            ? undefined
+            : Object.fromEntries(
+                signIns.flatMap((account, index) => {
+                  const entry = billedEntries[index]
+                  return entry === undefined ? [] : [[account.credential.id, entry] as const]
+                }),
+              )
         // A failed stats fetch must not burn the cache window: retry on the next trigger instead of holding a
         // possibly empty snapshot for five minutes.
         if (nextLocal !== undefined) {
           setLocal(nextLocal)
           statsAt = now
         }
+        if (wantStats) setLocalModels(localRanges())
         consoleAt = now
         billedAt = now
         // Only a fetch this cycle attempted and lost means the numbers on screen are older than they look.
         setStale((wantConsole && nextConsole === undefined) || (wantBilled && nextBilled === undefined))
+        if (nextAccounts !== undefined) setAccounts(nextAccounts)
         if (nextConsole !== undefined) setRemote(nextConsole)
-        if (nextBilled !== undefined) setBilled(nextBilled)
+        if (nextBilled !== undefined && Object.keys(nextBilled).length > 0) setBilled(nextBilled)
         const go = nextConsole?.go
         if (go) {
           void setSamples((draft) => {
@@ -394,8 +228,10 @@ export default Plugin.define({
         <CcusagePage
           context={context}
           sessionID={typeof input.data?.sessionID === "string" ? input.data.sessionID : undefined}
+          accounts={accounts()}
           billed={billed()}
-          remote={remote()}
+          local={local()}
+          localModels={localModels()}
           samples={sampleStore}
           range={range()}
           onRange={setRange}
@@ -412,7 +248,9 @@ export default Plugin.define({
           context={context}
           local={local}
           remote={remote}
+          accounts={accounts}
           billed={billed}
+          localModels={localModels}
           samples={() => sampleStore}
           stale={stale}
           onOpen={() => open(input.sessionID)}
@@ -443,9 +281,27 @@ export default Plugin.define({
       },
     })
 
+    /** A switch changes which account spends the Go allowance, so cached numbers and pace samples no longer apply. */
+    const switched = () => {
+      consoleAt = 0
+      billedAt = 0
+      // The host's connection list carries the new labels; refresh it before the next render reads it.
+      void context.data.location.integration.sync().catch(() => undefined)
+      void setSamples((draft) => {
+        draft.at.length = 0
+        draft.rolling.length = 0
+        draft.weekly.length = 0
+        draft.monthly.length = 0
+        for (const window of WINDOWS) draft.resets[window].length = 0
+      }).catch(() => undefined)
+      schedule()
+    }
+
     const stops = [
       context.data.on("session.execution.succeeded", schedule),
       context.data.on("session.usage.updated", schedule),
+      context.data.on("credential.switched", switched),
+      context.data.on("credential.updated", switched),
     ]
 
     void refresh()

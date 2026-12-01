@@ -122,6 +122,41 @@ declare module "@opencode/plugin/tui" {
     readonly dialog: { readonly clear: () => void }
   }
 
+  /** A sign-in the host knows: the id is the credential row, the label is what `/connect` shows. */
+  export type ConnectionInfo =
+    | {
+        readonly type: "credential"
+        readonly id: string
+        readonly label: string
+        readonly method: "key" | "oauth" | "external"
+      }
+    | { readonly type: "env"; readonly name: string }
+
+  export type IntegrationInfo = {
+    readonly id: string
+    readonly name: string
+    readonly connections: ReadonlyArray<ConnectionInfo>
+  }
+
+  export type LocationCollection<Value> = {
+    readonly list: (location?: LocationRef) => ReadonlyArray<Value> | undefined
+    readonly sync: (location?: LocationRef) => Promise<void>
+    readonly invalidate: (location?: LocationRef) => void
+  }
+
+  /** The events this plugin listens to, with the fields it reads. */
+  export type PluginEvent =
+    | { readonly type: "session.execution.succeeded" }
+    | { readonly type: "session.usage.updated" }
+    | {
+        readonly type: "credential.switched"
+        readonly data: { readonly integrationID: string; readonly credentialID: string | null }
+      }
+    | {
+        readonly type: "credential.updated"
+        readonly data: { readonly integrationID: string; readonly credentialID: string }
+      }
+
   export type Data = {
     readonly session: {
       readonly get: (sessionID: string) => SessionInfo | undefined
@@ -129,8 +164,9 @@ declare module "@opencode/plugin/tui" {
     }
     readonly location: {
       readonly model: { readonly list: (location?: LocationRef) => ReadonlyArray<ModelInfo> | undefined }
+      readonly integration: LocationCollection<IntegrationInfo>
     }
-    readonly on: (type: "session.execution.succeeded" | "session.usage.updated", handler: () => void) => () => void
+    readonly on: (type: PluginEvent["type"], handler: (event: PluginEvent) => void) => () => void
   }
 
   export type Context = {

@@ -105,9 +105,14 @@ block and the command-palette entry.
 
 - **For the local block:** nothing. It reads the session database OpenCode already writes.
 - **For the billed block, the burn chart and the Go meters:** a sign-in to OpenCode Console (or an OpenCode Go
-  subscription), done once with `/connect`. The plugin reads that workspace credential from
-  `~/.local/share/opencode/opencode.db` (`integration = opencode`, `active = 1`, type `oauth`). An API key is not
-  enough — Console answers allowance questions per workspace, and a key carries no workspace.
+  subscription), done once with `/connect`. The plugin reads every `integration = opencode` credential from
+  `~/.local/share/opencode/opencode.db` and uses each one with the headers its method needs: a device sign-in
+  (`type: oauth`) sends its access token plus `x-org-id`, an API key (`type: key`) sends only the bearer. Both can be
+  connected at once; each gets its own Go block, because each holds its own allowance. The active one is marked `•` and
+  its numbers also drive the page.
+- Budgets and the Activity views answer `403` for a key. That is not a defect: `403` and `[]` both mean "no dollar
+  policy", so no cap is drawn, and today's tokens come from the documented export instead of the Activity view. Only a
+  real break is named (`Go allowance: format changed`, `daily series: HTTP 500`).
 
 ## Using it
 
@@ -120,15 +125,20 @@ block and the command-palette entry.
 
 ## How the numbers are made
 
-Two money columns, deliberately apart:
+Two sources, deliberately apart:
 
-- **Usage · list** — `session.stats` over the local database: tokens and cost for _every_ provider you use, priced
-  from each model's catalog rates. This is what the tokens _would_ cost at list price.
-- **Billed** — `/api/usage/summary` and `/api/usage/cost-by-day` from the Console: the amount actually charged, with
-  cache reads and writes counted separately, and the same per-model table the Console web UI pages ten rows at a time.
+- **Tokens · local** — `session.stats` over the local database, plus a per-provider share from the session table. Only
+  tokens: a Go subscription stores `cost = 0` in every message, so a local money column would be a lie. Expanding a
+  range still shows the input/output/reasoning/cache split and the provider rows, whose shares are scaled to the exact
+  headline so they add up.
+- **Billed · <account>** — the Console's `/api/usage/summary` for the three ranges, labelled with the account it came
+  from. The same row carries `~$x.xx`, the catalog list price of this machine's tokens, in a second colour: same row,
+  two measurements, never added.
 
 They disagree, and that disagreement is the point: on a Go subscription the catalog says $115 for a month that bills
-$48. Showing only one of them hides either your real spend or your real token appetite.
+$48. Showing only one of them hides either your real spend or your real token appetite. A Go model row the Console
+prices at `0` shows `~$x.xx` instead: the catalog list price for those tokens, marked with `~` and never counted as
+billed.
 
 **Pace.** The three Go meters are shares of their own allowances — a 5-hour window capped at 20% of your monthly
 limit, a week at 50%, a month at 100%. The plugin samples each meter on every refresh (persisted, capped at 120
@@ -148,28 +158,23 @@ budget's cap is drawn as `╌`; Go has only per-model allowances, so no dollar c
 
 | Purpose                     | Endpoint                                                               |
 | --------------------------- | ---------------------------------------------------------------------- |
-| Local token/cost accounting | server route `/api/experimental/session/stats` (`session.stats`)       |
+| Local token totals          | server route `/api/experimental/session/stats` (`session.stats`)       |
+| Local per-provider share    | local `session_v2` table (`model`, `tokens_*`, `time_updated`)         |
 | Billed totals               | `GET https://opencode.ai/console/api/usage/summary?range=24h\|7d\|30d` |
-| Daily billed series         | `GET …/api/usage/cost-by-day?range=30d&bucket=day`                     |
+| Daily billed series + today | `GET …/api/v2/usage/export?range=7d\|30d\|90d` (CSV)                   |
+| Daily series fallback       | `GET …/api/usage/cost-by-day?range=30d&bucket=day`                     |
 | Per-model rows              | `GET …/api/usage/models?range=…&pageSize=100&page=N`                   |
 | Go allowance                | `GET https://opencode.ai/zen/go/v1/usage`                              |
-| Go usage today              | `GET …/api/activity/go`                                                |
-| Workspace budgets           | `GET …/api/policies/current-budgets`                                   |
+| Workspace budgets           | `GET …/api/policies/current-budgets` (403/`[]` = no policy)            |
 | Recent requests             | `GET …/api/request-logs?limit=20`                                      |
 | Project totals              | `GET …/api/usage/cost-by-project?range=…`                              |
 | CSV export                  | `GET …/api/v2/usage/export?range=…`                                    |
 
-The Console routes are not documented and can change without notice; the plugin then hides the affected block and
-keeps showing the local one. There is no credits-balance endpoint — `/api/billing/account` returns only a credit
-limit, and the drawer routes answer 403 — so prepaid balance is not shown.
-
-In October 2026 the Console replaced Overview, Usage, Leaderboard, Logs and Audit with a single **Activity** page.
-Its `/api/activity/usage?view=workspace|personal` view reports cost, tokens and requests for the current month; for
-a Go workspace it deliberately stays at zero because Go is accounted separately in `/api/activity/go`. That view
-carries today's token total but only request counts per model, so the per-model token table still comes from
-`/api/usage/models`. The plugin reads the Go view for the today line and keeps the older summary endpoints for the
-24h, 7d and 30d billed rows. The daily series carries its own `totalTokens`, which the plugin keeps alongside the
-cost even though the sparkline stays cost-based.
+The Console routes are not documented and can change without notice; the plugin keeps showing the local block and
+names a real break (`format changed`, `HTTP 5xx`) instead of drawing a plausible zero. The documented CSV export is the
+primary source for the daily series and today, so a key and a device sign-in both work; the web routes are only
+fallbacks. There is no credits-balance endpoint — `/api/billing/account` returns only a credit limit, and the drawer
+routes answer 403 — so prepaid balance is not shown.
 
 Since November 2026 the summary also carries `services` (web search, agent sandbox and box, with requests and cost
 but no model tokens) and the models endpoint tags `subscription` rows. Subscription requests from Claude Code and

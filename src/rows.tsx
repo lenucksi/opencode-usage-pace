@@ -4,6 +4,7 @@ import type { Plugin } from "@opencode/plugin/tui"
 import { RGBA } from "@opentui/core"
 import { For, Show } from "solid-js"
 import type { Run } from "./chart"
+import { tokens } from "./format"
 
 export function Row(props: { label: string; value: string; color?: RGBA; context: Plugin.Context }) {
   return (
@@ -11,6 +12,55 @@ export function Row(props: { label: string; value: string; color?: RGBA; context
       {props.label.padEnd(9)}
       <span style={{ fg: props.color ?? props.context.theme.text.base }}>{props.value}</span>
     </text>
+  )
+}
+
+/** A row whose second number carries its own colour, for comparing two sources of the same measurement. */
+export function DualRow(props: {
+  context: Plugin.Context
+  label: string
+  value: string
+  color?: RGBA
+  second?: string
+  secondColor?: RGBA
+}) {
+  const theme = props.context.theme
+  return (
+    <text fg={theme.text.muted}>
+      {props.label.padEnd(9)}
+      <span style={{ fg: props.color ?? theme.text.base }}>{props.value}</span>
+      <Show when={props.second}>
+        <span style={{ fg: props.secondColor ?? theme.text.muted }}>{` · ${props.second}`}</span>
+      </Show>
+    </text>
+  )
+}
+
+/**
+ * Local tokens per provider. Shares of the exact headline, so the rows add up to the block above instead of quoting a
+ * second, slightly different total from another table.
+ */
+export function ProviderRows(props: {
+  context: Plugin.Context
+  rows: ReadonlyArray<{ provider: string; share: number }>
+  total: number
+  compact?: boolean
+}) {
+  const theme = props.context.theme
+  const width = props.compact ? 12 : 20
+  return (
+    <Show when={props.rows.length > 0}>
+      <text fg={theme.text.muted}>{"  provider".padEnd(9)}</text>
+      <For each={props.rows}>
+        {(row) => (
+          <text fg={theme.text.muted}>
+            {`  ${row.provider.slice(0, width).padEnd(width)}`}
+            <span style={{ fg: theme.text.base }}>{`${Math.round(row.share * 100)}%`}</span>
+            <span style={{ fg: theme.text.muted }}>{` · ${tokens.format(Math.round(row.share * props.total))}`}</span>
+          </text>
+        )}
+      </For>
+    </Show>
   )
 }
 
