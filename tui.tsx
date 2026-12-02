@@ -85,6 +85,35 @@ export default Plugin.define({
       }
     }
 
+    /** The sidebar shortcut into the account picker; the host's connect dialog does the same in more steps. */
+    const switchAccount = async () => {
+      const location = context.location
+      const integration = context.data.location.integration.list(location)?.find((item) => item.id === "opencode")
+      const options = (integration?.connections ?? []).flatMap((connection) =>
+        connection.type === "credential"
+          ? [{ title: connection.label, value: connection.id, footer: connection.method }]
+          : [],
+      )
+      if (options.length < 2) return
+      try {
+        const current = credentials().find((item) => item.active)?.id
+        const target = await context.ui.dialog.select<string>({
+          title: "OpenCode account",
+          options,
+          ...(current === undefined ? {} : { current }),
+        })
+        if (target === undefined || target === current) return
+        await context.client.credential.activate({ credentialID: target })
+        // The server reorders connections itself; sync so the labels and the star agree even if the event is lost.
+        await context.data.location.integration.sync(location)
+      } catch (error) {
+        context.ui.toast.show({
+          message: `Account switch failed: ${error instanceof Error ? error.message : String(error)}`,
+          variant: "error",
+        })
+      }
+    }
+
     const refresh = async () => {
       // A trigger that arrives mid-refresh is remembered, not dropped: Console moves while a stats query runs.
       if (running) {
@@ -255,6 +284,7 @@ export default Plugin.define({
           samples={() => sampleStore}
           stale={stale}
           onOpen={() => open(input.sessionID)}
+          onSwitchAccounts={() => void switchAccount()}
         />
       ),
     })
