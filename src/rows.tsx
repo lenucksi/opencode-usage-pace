@@ -115,11 +115,20 @@ export function ExpandableRow(props: {
   )
 }
 
-/** The way into the full page, since a sidebar can only ever show the headlines. */
-export function Details(props: { context: Plugin.Context; onOpen: () => void }) {
+/** The way into the full page, and into the account picker, since a sidebar can only show headlines. */
+export function Details(props: { context: Plugin.Context; onOpen: () => void; onSwitch?: () => void }) {
+  const theme = props.context.theme
   return (
-    <box flexDirection="row" onMouseDown={props.onOpen}>
-      <text fg={props.context.theme.text.muted}>details ›</text>
+    <box flexDirection="row" gap={2}>
+      <box onMouseDown={props.onOpen}>
+        <text fg={theme.text.muted}>details ›</text>
+      </box>
+      <Show when={props.onSwitch}>
+        {/* onMouseUp, not onMouseDown: the dialog backdrop closes on the mouseup that would follow a mousedown opener. */}
+        <box onMouseUp={() => props.onSwitch?.()}>
+          <text fg={theme.text.muted}>switch account ›</text>
+        </box>
+      </Show>
     </box>
   )
 }

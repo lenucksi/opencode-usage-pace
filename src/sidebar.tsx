@@ -63,6 +63,7 @@ export function UsageBlock(props: {
   samples: () => Samples
   stale: () => boolean
   onOpen: () => void
+  onSwitchAccounts?: () => void
 }) {
   const theme = props.context.theme
   const [view, updateView] = props.context.storage.store("view", {
@@ -296,7 +297,11 @@ export function UsageBlock(props: {
           </>
         )}
       </For>
-      <Details context={props.context} onOpen={props.onOpen} />
+      <Details
+        context={props.context}
+        onOpen={props.onOpen}
+        onSwitch={props.accounts().length > 1 ? props.onSwitchAccounts : undefined}
+      />
     </box>
   )
 }

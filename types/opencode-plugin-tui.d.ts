@@ -121,7 +121,25 @@ declare module "@opencode/plugin/tui" {
       readonly navigate: (destination: Route) => void
       readonly current: () => Route
     }
-    readonly dialog: { readonly clear: () => void }
+    readonly dialog: {
+      readonly clear: () => void
+      readonly select: <Value>(options: {
+        readonly title: string
+        readonly current?: Value
+        readonly options: ReadonlyArray<{
+          readonly title: string
+          readonly value: Value
+          readonly description?: string
+          readonly footer?: string
+        }>
+      }) => Promise<Value | undefined>
+    }
+    readonly toast: {
+      readonly show: (options: {
+        readonly message: string
+        readonly variant?: "info" | "success" | "warning" | "error"
+      }) => void
+    }
   }
 
   /** A sign-in the host knows: the id is the credential row, the label is what `/connect` shows. */
@@ -171,8 +189,16 @@ declare module "@opencode/plugin/tui" {
     readonly on: (type: PluginEvent["type"], handler: (event: PluginEvent) => void) => () => void
   }
 
+  /** The slice of the host client this plugin calls beyond session stats. */
+  export type CredentialClient = {
+    readonly credential: {
+      readonly activate: (input: { readonly credentialID: string }) => Promise<void>
+    }
+  }
+
   export type Context = {
-    readonly client: StatsClient
+    readonly location?: LocationRef
+    readonly client: StatsClient & CredentialClient
     readonly theme: Theme
     readonly data: Data
     readonly keymap: Keymap
