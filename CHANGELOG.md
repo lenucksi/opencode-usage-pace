@@ -1,0 +1,60 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.2.2] - 2026-12-02
+
+### Fixed
+
+- The `switch account ›` link opens the account picker on mouse release; the dialog backdrop no longer closes it with
+  the same click.
+
+## [0.2.1] - 2026-12-02
+
+### Added
+
+- A green star marks the Console account that is currently in use. It follows `credential.switched` immediately and only
+  appears while the session's model is served by the Console (`opencode` or `opencode-go`).
+
+### Fixed
+
+- The pace test no longer depends on two `Date.now()` calls landing in the same millisecond.
+
+## [0.2.0] - 2026-12-01
+
+### Added
+
+- One Console client per credential: every request carries that account's own auth — an OAuth access token with the org
+  headers, or an API key with only the bearer.
+- One tab per Console account on the page. Billed totals, burn chart, models, providers, requests and the session split
+  are rendered by a shared panel.
+- `switch account ›` next to `details ›` opens the account picker and activates the chosen credential.
+- A local token block with per-provider shares, scaled to the exact `session.stats` headline so the rows add up. The
+  input/output/reasoning/cache breakdown stays in the expandable rows.
+- Billed rows are labelled with their account and compare the Console amount with the catalog list price of this
+  machine's tokens, marked with `~`.
+- The documented `/api/v2/usage/export` CSV is the primary source for the daily series and today; the web routes are
+  fallbacks.
+
+### Changed
+
+- `/api/activity/go` is no longer read. A `403` or `[]` on budgets means "no dollar policy" and is not reported as an
+  error.
+- The local block shows tokens only: a Go subscription stores `cost = 0` in the message table, so a local money column
+  would be a lie.
+
+### Fixed
+
+- An account switch no longer shows one account's numbers beside another account's warning, and a missing response from
+  the active account no longer borrows the first account's data.
+
+## [0.1.0] - 2026-10-25
+
+### Added
+
+- Sidebar block and full page for local usage, billed cost and the OpenCode Go allowance, with pace projection, burn
+  chart and cache economics.
