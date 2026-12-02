@@ -1,6 +1,6 @@
 {
   "name": "@lenucksi/opencode-usage-pace",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Usage, billed costs and the OpenCode Go allowance in the TUI sidebar, with a burn-pace projection and cache economics.",
   "type": "module",
   "license": "MIT",
@@ -15,7 +15,8 @@
     "types",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "assets"
   ],
   "keywords": [
     "opencode",
@@ -53,5 +54,13 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lenucksi/opencode-usage-pace.git"
+  },
+  "homepage": "https://github.com/lenucksi/opencode-usage-pace#readme",
+  "bugs": {
+    "url": "https://github.com/lenucksi/opencode-usage-pace/issues"
   }
 }

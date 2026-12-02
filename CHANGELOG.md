@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-02
+
+### Changed
+
+- The README now matches the shipped UI: the local block shows tokens (not dollars), the hero shows two accounts with
+  the active marker, and `switch account ›` and the green star are documented.
+- Package metadata gains `repository`, `homepage` and `bugs`, so the npm page links back to the repository and resolves
+  the README images.
+
+### Added
+
+- A logo (`assets/logo-burn.svg`, a burn chart: actual bars green, projected bars blue) plus raster exports for the
+  README and the repository avatar.
+
+### Fixed
+
+- Removed claims that no longer hold: staged-only publishing, two undocumented endpoints, `comparison=true`, the 90-day
+  export range, and the API key being unable to read billed data.
+- The `switch account ›` link is actually wired to the picker: 0.2.2 shipped the link but not its handler.
+
 ## [0.2.2] - 2026-12-02
 
 ### Fixed
