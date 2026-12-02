@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-02
+
+### Added
+
+- Rendered README images: the sidebar with two accounts, the full page with account tabs, and a social preview. They
+  come from the real components through the OpenTUI test renderer (`scripts/readme-shots.tsx`) and are rasterised with
+  Pango (`scripts/render-frame.ts`), so they can be regenerated instead of hand-cropped.
+
 ## [0.2.3] - 2026-12-02
 
 ### Changed
