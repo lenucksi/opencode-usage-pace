@@ -345,6 +345,14 @@ export function credential(id?: string): Credential | undefined {
   return all.find((item) => item.id === id) ?? all.find((item) => item.active) ?? all[0]
 }
 
+/** The providers that authenticate through the OpenCode Console integration. */
+const CONSOLE_PROVIDERS: ReadonlySet<string> = new Set(["opencode", "opencode-go"])
+
+/** Whether a session's model is served by the Console at all; a session on another provider owes no account a star. */
+export function usesConsole(model: { readonly providerID: string } | undefined) {
+  return model !== undefined && CONSOLE_PROVIDERS.has(model.providerID)
+}
+
 /** One connected Console account: its credential, the host's label for it, and whatever it answered. */
 export type Account = {
   readonly credential: Credential

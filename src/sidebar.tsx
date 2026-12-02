@@ -16,6 +16,7 @@ import {
   type LocalUsage,
   type Range,
   type TokenCounts,
+  usesConsole,
 } from "./data"
 import { dollars, duration, reset, tokens } from "./format"
 import { pace, pressure, pressureColor, type Samples } from "./pace"
@@ -53,6 +54,7 @@ function short(label: string) {
 
 export function UsageBlock(props: {
   context: Plugin.Context
+  sessionID?: string
   local: () => LocalUsage | undefined
   remote: () => ConsoleUsage | undefined
   accounts: () => readonly Account[]
@@ -77,6 +79,8 @@ export function UsageBlock(props: {
     }).catch(() => undefined)
   }
   const active = () => props.accounts().find((account) => account.active) ?? props.accounts()[0]
+  // A session on another provider never touches the Console, so it gets no star even while an account is active.
+  const sessionUsesConsole = () => usesConsole(props.context.data.session.get(props.sessionID ?? "")?.model)
   const billed = () => {
     const account = active()
     return account === undefined ? undefined : props.billed()?.[account.credential.id]
@@ -228,7 +232,8 @@ export function UsageBlock(props: {
                 <>
                   <Header
                     context={props.context}
-                    label={account.active ? `Go • ${short(account.label)}` : `Go · ${short(account.label)}`}
+                    label={`Go · ${short(account.label)}`}
+                    active={account.active && sessionUsesConsole()}
                     open={view.go}
                     summary={`rolling ${go().rolling.percent}%`}
                     summaryColor={pressureColor(

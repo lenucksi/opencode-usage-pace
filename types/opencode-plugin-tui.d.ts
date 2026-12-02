@@ -46,6 +46,8 @@ declare module "@opencode/plugin/tui" {
   export type SessionInfo = {
     readonly id: string
     readonly location?: LocationRef
+    /** The model the session is set to; its provider decides whether the Console is involved at all. */
+    readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string }
   }
 
   export type ThemeColor = RGBA

@@ -246,6 +246,7 @@ export default Plugin.define({
       render: (input) => (
         <UsageBlock
           context={context}
+          sessionID={input.sessionID}
           local={local}
           remote={remote}
           accounts={accounts}
@@ -285,6 +286,14 @@ export default Plugin.define({
     const switched = () => {
       consoleAt = 0
       billedAt = 0
+      // The star must move now, not after the network refresh: re-read the credentials and keep the fetched usage.
+      const previous = accounts()
+      setAccounts(
+        consoleAccounts().map((account) => ({
+          ...account,
+          usage: previous.find((item) => item.credential.id === account.credential.id)?.usage,
+        })),
+      )
       // The host's connection list carries the new labels; refresh it before the next render reads it.
       void context.data.location.integration.sync().catch(() => undefined)
       void setSamples((draft) => {

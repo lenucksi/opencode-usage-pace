@@ -73,6 +73,8 @@ export function Header(props: {
   summaryColor?: RGBA
   /** Set when the numbers behind this section could not be refreshed. */
   note?: string
+  /** Marks the section whose account is in use right now. */
+  active?: boolean
   onToggle: () => void
 }) {
   const theme = props.context.theme
@@ -81,6 +83,9 @@ export function Header(props: {
       <text fg={theme.text.base}>{props.open ? "▼" : "▶"}</text>
       <text fg={theme.text.base}>
         <b>{props.label}</b>
+        <Show when={props.active}>
+          <span style={{ fg: theme.text.feedback.success.base }}>{" ★"}</span>
+        </Show>
         <Show when={!props.open && props.summary}>
           <span style={{ fg: props.summaryColor ?? theme.text.muted }}>{` (${props.summary})`}</span>
         </Show>

@@ -23,9 +23,18 @@ const meter = (percent: number, resetsIn = day) => ({
   resetsAt: Date.now() + resetsIn,
 })
 
-/** Two samples of the same window: one reset, so a pace may use them as a baseline. */
-const samples = (percentThen: number, percentNow: number, span = 10 * minute, resetsIn = day): Samples => {
-  const reset = meter(0, resetsIn).resetsAt
+/**
+ * Two samples of the same window: one reset, so a pace may use them as a baseline. The reset is a parameter because the
+ * meter passed to `pace` must carry the same one — a different millisecond reads as a new window.
+ */
+const samples = (
+  percentThen: number,
+  percentNow: number,
+  span = 10 * minute,
+  resetsIn = day,
+  resetsAt = Date.now() + resetsIn,
+): Samples => {
+  const reset = resetsAt
   return {
     at: [Date.now() - span, Date.now()],
     resets: { rolling: [reset, reset], weekly: [reset, reset], monthly: [reset, reset] },
@@ -76,7 +85,8 @@ describe("pressureColor", () => {
 describe("pace", () => {
   test("projects a rising window", () => {
     // 5 points in ten minutes means 90 points left takes three hours.
-    const eta = pace("rolling", meter(10), samples(5, 10))!
+    const resetsAt = Date.now() + day
+    const eta = pace("rolling", { percent: 10, limited: false, resetsAt }, samples(5, 10, 10 * minute, day, resetsAt))!
     expect(eta).toBeCloseTo(3 * hour, -4)
   })
 
@@ -109,9 +119,10 @@ describe("pace", () => {
   })
 
   test("ignores a baseline outside the window's horizon", () => {
-    const old = samples(5, 10, 48 * hour, 60 * day)
+    const resetsAt = Date.now() + 60 * day
+    const old = samples(5, 10, 48 * hour, 60 * day, resetsAt)
     expect(pace("rolling", meter(10), old)).toBeUndefined()
-    expect(pace("monthly", meter(10, 60 * day), old)).toBeDefined()
+    expect(pace("monthly", { percent: 10, limited: false, resetsAt }, old)).toBeDefined()
   })
 
   test("does not project a limit that lands after the reset", () => {

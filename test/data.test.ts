@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite"
-import { afterAll, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -14,6 +14,7 @@ import {
   meter,
   readCredentials,
   usable,
+  usesConsole,
 } from "../src/data"
 import { byProvider, localListPrice, localSince, providerShares, readLocalSessions } from "../src/local"
 
@@ -369,7 +370,6 @@ describe("consoleClient", () => {
 })
 
 describe("the local session table", () => {
-  const previous = { data: process.env.OPENCODE_DATA_DIR, db: process.env.OPENCODE_DB }
   const setup = (rows: ReadonlyArray<{ provider: string; model: string; input: number; cacheRead: number }>) => {
     const root = dir()
     const db = new Database(path.join(root, "opencode.db"))
@@ -389,18 +389,16 @@ describe("the local session table", () => {
       ]),
     )
     db.close()
-    process.env.OPENCODE_DATA_DIR = root
-    delete process.env.OPENCODE_DB
-    return root
+    return path.join(root, "opencode.db")
   }
 
   test("aggregates tokens per provider and model", () => {
-    const root = setup([
+    const file = setup([
       { provider: "opencode-go", model: "hy4-flash", input: 10, cacheRead: 100 },
       { provider: "opencode-go", model: "hy4-flash", input: 20, cacheRead: 200 },
       { provider: "opencode", model: "other", input: 5, cacheRead: 0 },
     ])
-    const sessions = readLocalSessions(29)
+    const sessions = readLocalSessions(29, file)
     const rows = localSince(sessions, Date.now() - 86_400_000)
     expect(rows.find((row) => row.model === "hy4-flash")).toMatchObject({ input: 30, cacheRead: 300 })
     const providers = byProvider(rows)
@@ -409,19 +407,11 @@ describe("the local session table", () => {
     expect(providers[1]?.tokens).toBe(5)
     // Shares add up to one, so the UI can scale them to the exact headline.
     expect(providerShares(rows).reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1)
-    rmSync(root, { recursive: true, force: true })
+    rmSync(path.dirname(file), { recursive: true, force: true })
   })
 
   test("returns nothing instead of throwing when the database is absent", () => {
-    process.env.OPENCODE_DATA_DIR = path.join(dir(), "absent")
-    expect(readLocalSessions(29)).toEqual([])
-  })
-
-  afterAll(() => {
-    if (previous.data === undefined) delete process.env.OPENCODE_DATA_DIR
-    else process.env.OPENCODE_DATA_DIR = previous.data
-    if (previous.db === undefined) delete process.env.OPENCODE_DB
-    else process.env.OPENCODE_DB = previous.db
+    expect(readLocalSessions(29, path.join(dir(), "absent.db"))).toEqual([])
   })
 })
 
@@ -445,5 +435,14 @@ describe("localListPrice", () => {
     // A session can carry older days; scaling to the exact headline keeps the comparison honest.
     expect(localListPrice(rows, catalog, 500_000)).toBe(0.5)
     expect(localListPrice([{ ...rows[0]!, input: 0 }], catalog)).toBeUndefined()
+  })
+})
+
+describe("usesConsole", () => {
+  test("marks only the providers that authenticate through the Console", () => {
+    expect(usesConsole({ providerID: "opencode" })).toBe(true)
+    expect(usesConsole({ providerID: "opencode-go" })).toBe(true)
+    expect(usesConsole({ providerID: "openrouter" })).toBe(false)
+    expect(usesConsole(undefined)).toBe(false)
   })
 })

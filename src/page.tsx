@@ -2,7 +2,7 @@
 // aislop-ignore-next-line ai-slop/hallucinated-import -- provided by the OpenCode host at runtime, never installed
 import type { Plugin } from "@opencode/plugin/tui"
 import { createSignal, For, Show } from "solid-js"
-import { RANGES, type Account, type Billed, type LocalUsage, type Range } from "./data"
+import { RANGES, usesConsole, type Account, type Billed, type LocalUsage, type Range } from "./data"
 import { AccountPanel } from "./panel"
 import type { LocalModelUsage } from "./local"
 import type { Samples } from "./pace"
@@ -26,6 +26,7 @@ export function CcusagePage(props: {
     props.accounts.find((item) => item.credential.id === selected()) ??
     props.accounts.find((item) => item.active) ??
     props.accounts[0]
+  const sessionUsesConsole = () => usesConsole(props.context.data.session.get(props.sessionID ?? "")?.model)
   const chip = (value: Range, index: number) => {
     const active = () => value === props.range
     return (
@@ -79,7 +80,10 @@ export function CcusagePage(props: {
                   onMouseDown={() => setSelected(item.credential.id)}
                 >
                   <text fg={item.credential.id === account()?.credential.id ? theme.text.base : theme.text.muted}>
-                    {`${item.active ? "• " : ""}${item.label}`}
+                    <Show when={item.active && sessionUsesConsole()}>
+                      <span style={{ fg: theme.text.feedback.success.base }}>{"★ "}</span>
+                    </Show>
+                    {item.label}
                   </text>
                 </box>
               )}

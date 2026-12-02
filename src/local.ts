@@ -39,9 +39,9 @@ function messagesDatabase() {
  * shortcut: a session that switched models is attributed to its last model, and its tokens are counted in the range of
  * its last activity.
  */
-export function readLocalSessions(days = 29): LocalSessionUsage[] {
+export function readLocalSessions(days = 29, file = messagesDatabase()): LocalSessionUsage[] {
   const read = () => {
-    const db = new Database(messagesDatabase(), { readonly: true })
+    const db = new Database(file, { readonly: true })
     try {
       const rows = db
         .query(
