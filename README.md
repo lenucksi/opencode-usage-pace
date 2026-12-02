@@ -12,30 +12,10 @@
 price in separate columns, one Go block per connected account, and a full-screen page with the daily burn curve, the
 projected exhaustion day, a per-model table and a per-session cache breakdown.
 
-```
-Tokens · local                     ← every provider, this machine
-  today  ▶  29.1M tok
-  7 days ▶ 403.5M tok
-  30 days▶ 535.1M tok
-  cache    20.4B read · 0 write
-  14 days  ▁▂▄▅▃▆▇█▅▃▂▄▆▅
-Billed · Personal OC Go2 Acc       ← Console billed · catalog list price
-  24h      $3.11 441.2M · ~$0.42
-  7 days   $8.84 13.7B · ~$3.10
-  30 days  $10.40 19.4B · ~$9.71
-  cache    97.5% of input · 18.9B
-  14 days  ▃▄▆▇█·▂▃▄▆▇█·▂
-Go · OpenCode Console
-  rolling  10% · 15:49
-  weekly   15% · Dec 7, 01:00
-  monthly   7% · Dec 12, 16:51
-Go · Personal OC Go2 Acc ★
-  rolling  15% · 18:35
-  weekly   16% · Dec 7, 01:00
-  monthly   8% · Dec 24, 10:37
-  today    441.2M console · 29.1M local
-details ›   switch account ›
-```
+![The sidebar with two Go accounts](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/sidebar-two-accounts.png)
+
+_Local tokens, the active account's billed row with the catalog list price in a second colour, and one Go block per
+connected account. The green star marks the account in use._
 
 ## Why not just the Console page?
 
@@ -106,43 +86,10 @@ with `★` is the account in use. The star only appears while the session's mode
 <details>
 <summary>Full page (<code>/ccusage</code>)</summary>
 
-```
-opencode / ccusage                        1 24h  2 7d  3 30d
-★ Personal OC Go2 Acc    OpenCode Console
+![The full page with two account tabs](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-accounts.png)
 
-Billed · Personal OC Go2 Acc · 24h
-$3.11 · 1,214 requests · in 10.8M · out 309.2K · cache 225M read / 0 write
-cache explains 94.8% of input tokens · local ~$0.42
-
-Burn · $8.84 · proj $33.37 · +$1.11/day · ~30% by reset · 23 days left
-$40┤                        ┊
-    ┤                        ┊        ░░░░
-    ┤                   ░░░░░░░░░░░░░░
-$20┤             ░░░░░░░░░░░░░░░░░░░
-    ┤       █████░░░░░░░░░░░░░░░░░░░░
-    ┤  ██████████░░░░░░░░░░░░░░░░░░░░
-$0  ┤████████████░░░░░░░░░░░░░░░░░░░░
-     Oct 24                    Nov 24
-
-Models · 24h
-model                            req      in     out  cache r  cache w     cost
-hy4-flash                        739    7.3M  260.1K   199.8M        0    $1.19
-deepseek-v4.1-flash              117    5.1M   51.4K    29.4M        0    $0.89
-
-Providers · 24h · local DB
-  opencode-go          100% · 29.1M
-  opencode               0% · 0
-
-Go allowance
-rolling  15% of the 5-hour allowance · reaches it in 4h · resets 18:35
-weekly   16% of the weekly allowance · resets Dec 7, 01:00
-monthly   8% of the monthly allowance · resets Dec 24, 10:37
-today    441.2M console · 29.1M local
-
-1 24h · 2 7d · 3 30d · esc or q back
-```
-
-</details>
+_One tab per account, the burn chart with its hatched projection, the models table, the local provider share and the
+Go allowance block._
 
 ## How the numbers are made
 
