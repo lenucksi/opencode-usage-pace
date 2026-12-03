@@ -17,7 +17,7 @@ import {
   type Range,
 } from "./data"
 import { dollars, duration, reset, tokens } from "./format"
-import { pace, pressure, pressureColor, type Samples } from "./pace"
+import { pace, paceDriven, pressure, pressureColor, usagePressure, type Samples } from "./pace"
 import { ProviderRows, runLine } from "./rows"
 import { localListPrice, providerShares, type LocalModelUsage } from "./local"
 
@@ -349,18 +349,27 @@ export function AccountPanel(props: {
               {(window) => {
                 const value = () => go()[window]
                 const eta = () => pace(window, value(), props.samples)
-                const color = pressureColor(theme, pressure(value().percent, value().limited, eta()))
+                const usage = () => pressureColor(theme, usagePressure(value().percent, value().limited))
+                const projected = () => pressureColor(theme, pressure(value().percent, value().limited, eta()))
+                const name = window === "rolling" ? "5-hour" : window === "weekly" ? "weekly" : "monthly"
                 return (
                   <text fg={theme.text.muted}>
                     {window.padEnd(9)}
-                    <span style={{ fg: color }}>
-                      {`${value().percent}%`}
-                      {` of the ${window === "rolling" ? "5-hour" : window === "weekly" ? "weekly" : "monthly"} allowance · ${
-                        eta() === undefined
-                          ? `resets ${reset(value().resetsAt)}`
-                          : `reaches it in ${duration(eta()!)} · resets ${reset(value().resetsAt)}`
-                      }`}
-                    </span>
+                    <span style={{ fg: usage() }}>{`${value().percent}%`}</span>
+                    <span style={{ fg: theme.text.muted }}>{` of the ${name} allowance · `}</span>
+                    <Show
+                      when={eta()}
+                      fallback={<span style={{ fg: theme.text.muted }}>{`resets ${reset(value().resetsAt)}`}</span>}
+                    >
+                      {(etaValue) => (
+                        <>
+                          <span style={{ fg: projected() }}>
+                            {`${paceDriven(value().percent, value().limited, etaValue()) ? "» " : ""}reaches it in ${duration(etaValue())}`}
+                          </span>
+                          <span style={{ fg: theme.text.muted }}>{` · resets ${reset(value().resetsAt)}`}</span>
+                        </>
+                      )}
+                    </Show>
                   </text>
                 )
               }}

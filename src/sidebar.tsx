@@ -19,8 +19,8 @@ import {
   usesConsole,
 } from "./data"
 import { dollars, duration, reset, tokens } from "./format"
-import { pace, pressure, pressureColor, type Samples } from "./pace"
-import { Details, DualRow, ExpandableRow, Header, ProviderRows, Row } from "./rows"
+import { pace, paceDriven, pressure, pressureColor, usagePressure, type Samples } from "./pace"
+import { Details, DualRow, ExpandableRow, Header, ProviderRows, SplitRow } from "./rows"
 import { localListPrice, providerShares, type LocalModelUsage } from "./local"
 
 /** The five categories behind one range headline, aligned under its row. */
@@ -253,15 +253,24 @@ export function UsageBlock(props: {
                         const value = () => go()[window]
                         // Pace samples belong to the active account only; a second account shows its meters as they are.
                         const eta = () => (account.active ? pace(window, value(), props.samples()) : undefined)
+                        const usage = () => usagePressure(value().percent, value().limited)
+                        const projected = () => pressure(value().percent, value().limited, eta())
                         return (
-                          <Row
+                          <SplitRow
                             context={props.context}
                             label={window}
-                            color={pressureColor(
-                              props.context.theme,
-                              pressure(value().percent, value().limited, eta()),
-                            )}
-                            value={`${value().percent}% · ${eta() === undefined ? reset(value().resetsAt) : `100% in ${duration(eta()!)}`}`}
+                            parts={[
+                              {
+                                text: `${value().percent}%`,
+                                color: pressureColor(props.context.theme, usage()),
+                              },
+                              eta() === undefined
+                                ? { text: reset(value().resetsAt), color: props.context.theme.text.muted }
+                                : {
+                                    text: `${paceDriven(value().percent, value().limited, eta()) ? "» " : ""}100% in ${duration(eta()!)}`,
+                                    color: pressureColor(props.context.theme, projected()),
+                                  },
+                            ]}
                           />
                         )
                       }}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
-import { pace, pressure, pressureColor, type Samples, type ThemeColors } from "../src/pace"
+import { pace, paceDriven, pressure, pressureColor, usagePressure, type Samples, type ThemeColors } from "../src/pace"
 
 const minute = 60_000
 const hour = 60 * minute
@@ -67,6 +67,17 @@ describe("pressure", () => {
     expect(pressure(5, false, 3 * hour)).toBe("close")
     expect(pressure(5, false, 30 * hour)).toBe("plenty")
     expect(pressure(60, false, 30 * hour)).toBe("watching")
+  })
+})
+
+describe("usage versus pace", () => {
+  test("separates what a row is coloured for", () => {
+    expect(usagePressure(69, false)).toBe("watching")
+    expect(pressure(69, false, 20 * hour)).toBe("close")
+    expect(paceDriven(69, false, 20 * hour)).toBe(true)
+    expect(usagePressure(5, false)).toBe("plenty")
+    expect(paceDriven(5, false, 30 * minute)).toBe(true)
+    expect(paceDriven(5, false, undefined)).toBe(false)
   })
 })
 

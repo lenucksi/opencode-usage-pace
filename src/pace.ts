@@ -41,6 +41,16 @@ export function pressure(percent: number, limited: boolean, eta: number | undefi
   return "plenty"
 }
 
+/** Usage alone, ignoring the projection: the colour of the percentage itself. */
+export function usagePressure(percent: number, limited: boolean) {
+  return pressure(percent, limited, undefined)
+}
+
+/** True when the pace, not the percentage, is what makes the row urgent. */
+export function paceDriven(percent: number, limited: boolean, eta: number | undefined) {
+  return eta !== undefined && pressure(percent, limited, eta) !== pressure(percent, limited, undefined)
+}
+
 export function blend(from: RGBA, to: RGBA, amount: number) {
   const [r1, g1, b1] = from.toInts()
   const [r2, g2, b2] = to.toInts()

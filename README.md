@@ -143,7 +143,13 @@ dollar cap is invented for it.
 
 **Colours.** A five-step pressure scale from theme tokens: green (< 30% used), green-to-yellow (30–50%), yellow
 (50–70%), orange (70–85%, or a pace that lands within the next 24 hours), red (85% and above, rate-limited, or under an
-hour left). No grey: two thirds of an allowance is not a neutral state.
+hour left). No grey: two thirds of an allowance is not a neutral state. The percentage carries the usage colour while
+the projection carries its own and a `»` when the pace, not the percentage, is what makes the row urgent.
+
+![Pace colours](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/pace-colours.png)
+
+_90 % is red on its own; 69 % stays yellow while the projection turns orange and gains `»` because it reaches the limit
+in an hour; 34 % is green-yellow with a muted reset._
 
 ## Data sources
 

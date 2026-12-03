@@ -64,6 +64,30 @@ export function ProviderRows(props: {
   )
 }
 
+/** A row whose parts carry their own colours, so the percentage and the pace can be told apart. */
+export function SplitRow(props: {
+  context: Plugin.Context
+  label: string
+  parts: ReadonlyArray<{ readonly text: string; readonly color?: RGBA }>
+}) {
+  const theme = props.context.theme
+  return (
+    <text fg={theme.text.muted}>
+      {props.label.padEnd(9)}
+      <For each={props.parts}>
+        {(part, index) => (
+          <>
+            <Show when={index() > 0}>
+              <span style={{ fg: theme.text.muted }}>{" · "}</span>
+            </Show>
+            <span style={{ fg: part.color ?? theme.text.base }}>{part.text}</span>
+          </>
+        )}
+      </For>
+    </text>
+  )
+}
+
 /** A section heading that folds its rows away and, folded, keeps the one number worth glancing at. */
 export function Header(props: {
   context: Plugin.Context
