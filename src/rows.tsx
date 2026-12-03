@@ -64,6 +64,22 @@ export function ProviderRows(props: {
   )
 }
 
+/** A small clickable chip, used by the filters and the help section. */
+export function Chip(props: { context: Plugin.Context; label: string; active?: boolean; onClick: () => void }) {
+  const theme = props.context.theme
+  return (
+    <box
+      flexDirection="row"
+      paddingLeft={1}
+      paddingRight={1}
+      backgroundColor={props.active ? theme.background.raised.max : theme.background.raised.base}
+      onMouseDown={props.onClick}
+    >
+      <text fg={props.active ? theme.text.base : theme.text.muted}>{props.label}</text>
+    </box>
+  )
+}
+
 /** A row whose parts carry their own colours, so the percentage and the pace can be told apart. */
 export function SplitRow(props: {
   context: Plugin.Context

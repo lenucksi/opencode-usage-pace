@@ -94,6 +94,11 @@ what the current pace still buys, followed by the formula, inputs, assumptions a
 honest assumption: which Go plan the account has. Set it per account with the `go`/`go-plus`/`go-teams` chips; `go` is
 the default. Embeddings and decisions are excluded because they bill input only and get no Go discount.
 
+**Help** maps the sidebar: the element on the left, what it means and where its numbers come from on the right, then
+About, the sections, keys and the documentation links.
+
+![Help section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-help.png)
+
 Click a column header to sort, and click a row to highlight it across every column.
 
 ![Models section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-models.png)

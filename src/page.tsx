@@ -5,6 +5,7 @@ import { createSignal, For, Show } from "solid-js"
 import { RANGES, usesConsole, type Account, type Billed, type LocalUsage, type Range } from "./data"
 import { AccountPanel } from "./panel"
 import { ModelsTable, ValuePanel } from "./inference-panel"
+import { HelpPanel } from "./help"
 import { PLANS, type InferenceModel, type Plan } from "./inference"
 import type { LocalModelUsage } from "./local"
 import type { Samples } from "./pace"
@@ -22,21 +23,21 @@ export function CcusagePage(props: {
   samples: Samples
   range: Range
   /** Initial section, so a screenshot harness can open Models or Value directly. */
-  section?: "usage" | "models" | "value"
+  section?: "usage" | "models" | "value" | "help"
   onRange: (value: Range) => void
   stale: boolean
   onClose: () => void
 }) {
   const theme = props.context.theme
   const [selected, setSelected] = createSignal<string>()
-  const [section, setSection] = createSignal<"usage" | "models" | "value">(props.section ?? "usage")
+  const [section, setSection] = createSignal<"usage" | "models" | "value" | "help">(props.section ?? "usage")
   const account = () =>
     props.accounts.find((item) => item.credential.id === selected()) ??
     props.accounts.find((item) => item.active) ??
     props.accounts[0]
   const sessionUsesConsole = () => usesConsole(props.context.data.session.get(props.sessionID ?? "")?.model)
   const plan = (): Plan => props.plans[account()?.credential.id ?? ""] ?? "go"
-  const sectionChip = (value: "usage" | "models" | "value") => (
+  const sectionChip = (value: "usage" | "models" | "value" | "help") => (
     <box
       flexDirection="row"
       paddingLeft={1}
@@ -91,6 +92,7 @@ export function CcusagePage(props: {
             {sectionChip("usage")}
             {sectionChip("models")}
             {sectionChip("value")}
+            {sectionChip("help")}
           </box>
           <box flexDirection="row" gap={1}>
             <For each={props.accounts}>
@@ -144,6 +146,9 @@ export function CcusagePage(props: {
               range={props.range}
               usage={account()?.usage}
             />
+          </Show>
+          <Show when={section() === "help"}>
+            <HelpPanel context={props.context} onSection={setSection} />
           </Show>
           <Show when={section() === "models"}>
             <Show when={props.inference} fallback={<text fg={theme.text.muted}>Loading model catalog…</text>}>

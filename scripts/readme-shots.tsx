@@ -215,6 +215,7 @@ const catalog = [
 ]
 
 const context = {
+  app: { version: "2.4.3", channel: "latest" },
   theme,
   storage: { store },
   data: {
@@ -377,7 +378,8 @@ const inference: InferenceModel[] = [
 ]
 
 const mode = process.argv[2] ?? "sidebar"
-const pageSection = mode === "page-models" ? "models" : mode === "page-value" ? "value" : "usage"
+const pageSection =
+  mode === "page-models" ? "models" : mode === "page-value" ? "value" : mode === "page-help" ? "help" : "usage"
 
 /** A frame that mentions a real path, token prefix or mail address must never become an image. */
 const FORBIDDEN: ReadonlyArray<RegExp> = [
@@ -436,7 +438,7 @@ const setup =
             ),
             { width: 96, height: 24 },
           )
-        : mode === "page" || mode === "page-models" || mode === "page-value"
+        : mode === "page" || mode === "page-models" || mode === "page-value" || mode === "page-help"
           ? await (async () => {
               stubFetch()
               return testRender(

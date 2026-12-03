@@ -197,6 +197,7 @@ declare module "@opencode/plugin/tui" {
   }
 
   export type Context = {
+    readonly app: { readonly version: string; readonly channel: string }
     readonly location?: LocationRef
     readonly client: StatsClient & CredentialClient
     readonly theme: Theme

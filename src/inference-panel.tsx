@@ -22,6 +22,7 @@ import {
 import type { ConsoleUsage, Range } from "./data"
 import type { LocalModelUsage } from "./local"
 import { dollars, tokens } from "./format"
+import { Chip } from "./rows"
 
 type Direction = "asc" | "desc"
 
@@ -134,22 +135,6 @@ function DataTable<Row>(props: {
           )
         }}
       </For>
-    </box>
-  )
-}
-
-/** One filter chip: purpose, retention and the boolean filters all use it. */
-function Chip(props: { context: Plugin.Context; label: string; active: boolean; onClick: () => void }) {
-  const theme = props.context.theme
-  return (
-    <box
-      flexDirection="row"
-      paddingLeft={1}
-      paddingRight={1}
-      backgroundColor={props.active ? theme.background.raised.max : theme.background.raised.base}
-      onMouseDown={props.onClick}
-    >
-      <text fg={props.active ? theme.text.base : theme.text.muted}>{props.label}</text>
     </box>
   )
 }
