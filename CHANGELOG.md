@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-03
+
+### Added
+
+- README images for the Models and Value sections, rendered from the real components with fixture data. The harness
+  refuses to write a frame that matches a path, token prefix or mail address.
+
 ## [0.2.5] - 2026-12-03
 
 ### Added
