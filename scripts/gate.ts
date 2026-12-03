@@ -13,15 +13,14 @@ type Step = {
   readonly name: string
   readonly command: ReadonlyArray<string>
   readonly env?: Readonly<Record<string, string>>
-  /** Capture stdout instead of streaming it, for steps whose output is machine readable. */
-  /** Capture the combined output instead of streaming it, for steps whose output is machine readable. */
+  /** Capture stdout and stderr instead of streaming them, for steps whose output is machine readable. */
   readonly capture?: boolean
   /** Reject the step even when the command succeeded, given its captured stdout. */
   readonly require?: (stdout: string) => string | undefined
   /** Print the captured output when the step succeeds; failures always print it. */
   readonly show?: boolean
   /** Turn the captured output into the one line worth printing. */
-  readonly report?: (output: string) => string | undefined
+  readonly report?: (output: string, stdout: string) => string | undefined
 }
 
 /**
@@ -76,8 +75,8 @@ const steps: ReadonlyArray<Step> = [
     command: ["bun", "x", "aislop@0.24.0", "scan", "--json"],
     env: { WARN: "ERR" },
     capture: true,
-    report: (stdout) => {
-      // `bun x` may print install lines before the report; the root object is the last one that starts at column 0.
+    report: (_output, stdout) => {
+      // `bun x` writes install lines to stderr, so parse stdout alone; the root object starts at column 0.
       const root = stdout.lastIndexOf("\n{")
       const json = stdout.slice(root === -1 ? stdout.indexOf("{") : root + 1)
       const report = JSON.parse(json) as {
@@ -116,7 +115,7 @@ async function run(step: Step) {
   if (exit !== 0) return { name: step.name, ok: false as const, detail: `exit ${exit} after ${elapsed}s` }
   const rejected = step.require?.(output)
   if (rejected) return { name: step.name, ok: false as const, detail: rejected }
-  return { name: step.name, ok: true as const, detail: step.report?.(output) ?? `${elapsed}s` }
+  return { name: step.name, ok: true as const, detail: step.report?.(output, stdout) ?? `${elapsed}s` }
 }
 
 const absent = missing()
