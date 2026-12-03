@@ -34,8 +34,9 @@ export function pressure(percent: number, limited: boolean, eta: number | undefi
   // Only a pace that lands within the day is a warning of its own; anything further out is judged by the meter.
   if (eta !== undefined && eta < 60 * 60_000) return "critical"
   if (eta !== undefined && eta < 24 * 60 * 60_000) return "close"
-  if (percent >= 85) return "close"
-  if (percent >= 65) return "watching"
+  if (percent >= 85) return "critical"
+  if (percent >= 70) return "close"
+  if (percent >= 50) return "watching"
   if (percent >= 30) return "steady"
   return "plenty"
 }
@@ -62,7 +63,7 @@ export type ThemeColors = {
 export function pressureColor(theme: ThemeColors, value: Pressure) {
   const feedback = theme.text.feedback
   if (value === "plenty") return feedback.success.base
-  if (value === "steady") return theme.text.muted
+  if (value === "steady") return blend(feedback.success.base, feedback.warning.base, 0.55)
   if (value === "watching") return feedback.warning.base
   if (value === "close") return blend(feedback.warning.base, feedback.error.base, 0.5)
   return feedback.error.base

@@ -64,11 +64,16 @@ const local: LocalUsage = {
   })),
 }
 
-const usage = (percent: number, resetsIn: number, today: number, requests: number): ConsoleUsage => ({
+const usage = (
+  percents: [number, number, number],
+  resetsIn: number,
+  today: number,
+  requests: number,
+): ConsoleUsage => ({
   go: {
-    rolling: { percent, limited: false, resetsAt: now + resetsIn },
-    weekly: { percent: Math.min(100, percent + 6), limited: false, resetsAt: now + 5 * day },
-    monthly: { percent: Math.max(3, percent - 4), limited: false, resetsAt: now + 22 * day },
+    rolling: { percent: percents[0], limited: false, resetsAt: now + resetsIn },
+    weekly: { percent: percents[1], limited: false, resetsAt: now + 5 * day },
+    monthly: { percent: percents[2], limited: false, resetsAt: now + 22 * day },
   },
   goToday: { date: date(0), tokens: today, requests },
   budgets: [],
@@ -133,7 +138,7 @@ const accounts: Account[] = [
     },
     label: "work",
     active: false,
-    usage: usage(10, 6 * hour, 351_200_000, 1_214),
+    usage: usage([42, 64, 78], 6 * hour, 351_200_000, 1_214),
   },
   {
     credential: {
@@ -146,7 +151,7 @@ const accounts: Account[] = [
     },
     label: "personal",
     active: true,
-    usage: usage(15, 4 * hour, 441_200_000, 1_214),
+    usage: usage([12, 36, 18], 4 * hour, 441_200_000, 1_214),
   },
 ]
 

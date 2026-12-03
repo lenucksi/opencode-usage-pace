@@ -141,8 +141,9 @@ the reset, and `┊` marks the day the pace exhausts the monthly allowance — g
 cap is drawn as `╌` only when its reset is within two days of the monthly meter; Go has per-model allowances, so no
 dollar cap is invented for it.
 
-**Colours.** A five-step pressure scale from theme tokens: green (< 30% used), grey (30–65%), yellow (65–85%), orange
-(85–100%, or a pace that lands within the next 24 hours), red (rate-limited, exhausted, or under an hour left).
+**Colours.** A five-step pressure scale from theme tokens: green (< 30% used), green-to-yellow (30–50%), yellow
+(50–70%), orange (70–85%, or a pace that lands within the next 24 hours), red (85% and above, rate-limited, or under an
+hour left). No grey: two thirds of an allowance is not a neutral state.
 
 ## Data sources
 

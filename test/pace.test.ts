@@ -49,9 +49,12 @@ describe("pressure", () => {
     expect(pressure(0, false, undefined)).toBe("plenty")
     expect(pressure(29, false, undefined)).toBe("plenty")
     expect(pressure(30, false, undefined)).toBe("steady")
-    expect(pressure(64, false, undefined)).toBe("steady")
-    expect(pressure(65, false, undefined)).toBe("watching")
-    expect(pressure(85, false, undefined)).toBe("close")
+    expect(pressure(49, false, undefined)).toBe("steady")
+    expect(pressure(50, false, undefined)).toBe("watching")
+    expect(pressure(69, false, undefined)).toBe("watching")
+    expect(pressure(70, false, undefined)).toBe("close")
+    expect(pressure(84, false, undefined)).toBe("close")
+    expect(pressure(85, false, undefined)).toBe("critical")
     expect(pressure(100, false, undefined)).toBe("critical")
   })
 
@@ -63,7 +66,7 @@ describe("pressure", () => {
     expect(pressure(5, false, 30 * minute)).toBe("critical")
     expect(pressure(5, false, 3 * hour)).toBe("close")
     expect(pressure(5, false, 30 * hour)).toBe("plenty")
-    expect(pressure(70, false, 30 * hour)).toBe("watching")
+    expect(pressure(60, false, 30 * hour)).toBe("watching")
   })
 })
 
@@ -73,7 +76,8 @@ describe("pressureColor", () => {
       pressureColor(theme, value).toInts().slice(0, 3),
     )
     expect(colors[0]).toEqual([0, 200, 0])
-    expect(colors[1]).toEqual([128, 128, 128])
+    // steady is a green/yellow mix, not the muted grey it used to be
+    expect(colors[1]).toEqual([135, 182, 36])
     expect(colors[2]).toEqual([245, 167, 66])
     expect(colors[4]).toEqual([224, 108, 117])
     // Orange sits between warning and error, so it reads as its own step.
