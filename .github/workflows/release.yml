@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master')
+    runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      # A version is only released when package.json changed and no tag for it exists; a push that does not bump the
+      # version leaves the job green and does nothing.
+      - name: Determine release state
+        id: determine
+        run: |
+          set -euo pipefail
+          current=$(bun -e 'import pkg from "./package.json"; console.log(pkg.version)')
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          previous=$(git show HEAD^:package.json 2>/dev/null | jq -r '.version' 2>/dev/null || true)
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          git fetch --tags --force
+          if [ "$current" != "$previous" ] && ! git rev-parse "v$current" >/dev/null 2>&1; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.determine.outputs.release == 'true'
+        run: bun install --frozen-lockfile
+
+      - if: steps.determine.outputs.release == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Staged publishing needs npm 11.15 or newer; the runner's npm may be older.
+      - if: steps.determine.outputs.release == 'true'
+        run: npm install -g npm@11.15.0
+
+      # Trusted publishing: the workflow's OIDC token is exchanged for a short-lived credential, so no npm token is
+      # needed. The package must have this repository and this workflow configured as its trusted publisher on npmjs.
+      # NPM_TOKEN is only the fallback for a fork or a package without a trusted publisher.
+      - name: Stage on npm (OIDC)
+        if: steps.determine.outputs.release == 'true' && env.NPM_TOKEN == ''
+        run: npm stage publish --access public --provenance
+
+      - name: Stage on npm (token)
+        if: steps.determine.outputs.release == 'true' && env.NPM_TOKEN != ''
+        run: npm stage publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Tag and GitHub release
+        if: steps.determine.outputs.release == 'true'
+        run: |
+          version="${{ steps.determine.outputs.current }}"
+          gh release create "v$version" --title "v$version" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remind about the 2FA approval
+        if: steps.determine.outputs.release == 'true'
+        run: 'echo "::notice::Staged on npm. Approve it with: npm stage list && npm stage approve STAGE_ID"'
