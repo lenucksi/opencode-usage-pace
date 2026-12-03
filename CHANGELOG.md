@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-03
+
+### Added
+
+- A Help section that maps the sidebar: each element on the left, its meaning and source on the right, followed by
+  About, the sections, keys and documentation.
+- The documentation links open in the system browser.
+
+### Changed
+
+- Every step of the pressure scale has a colour (green, green-yellow, yellow, orange, red) instead of a grey band. The
+  percentage carries the usage colour and the projection its own; a leading `»` marks a row made urgent by the pace.
+
 ## [0.2.6] - 2026-12-03
 
 ### Added
