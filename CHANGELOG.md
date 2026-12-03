@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-03
+
+### Added
+
+- A **Models** section on the page: the public Go catalog with context, input/output, cache read, peak factor and the
+  monthly dollar allowance per plan.
+- A **Value** section: the selected range's token mix priced on every Go model, the cache-read saving and what the
+  current pace still buys.
+- A per-account assumed Go plan (`go`, `go-plus`, `go-teams`) for the dollar math; the percentages never depend on it.
+- Click-to-sort headers and click-to-highlight rows in the Models and Value tables.
+
+### Changed
+
+- The Go allowance reads the documented `/inference/go/v1/usage` and falls back to the legacy `/zen/go/v1/usage`.
+
 ## [0.2.4] - 2026-12-02
 
 ### Added
