@@ -2,6 +2,7 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal } from "solid-js"
 import { loadBilled, loadConsole } from "./src/console"
+import { loadInference, type InferenceModel, type Plan } from "./src/inference"
 import {
   consoleClient,
   credentials,
@@ -26,6 +27,20 @@ const CONSOLE_TTL = 60_000
 const DEBOUNCE = 3_000
 const SAMPLE_LIMIT = 120
 
+/** Keep the fetched billed totals per credential, so the page can pick the account's own record. */
+function billedByCredential(
+  accounts: ReadonlyArray<Account>,
+  entries: ReadonlyArray<Record<Range, Billed> | undefined> | undefined,
+) {
+  if (entries === undefined) return undefined
+  return Object.fromEntries(
+    accounts.flatMap((account, index) => {
+      const entry = entries[index]
+      return entry === undefined ? [] : [[account.credential.id, entry] as const]
+    }),
+  )
+}
+
 export default Plugin.define({
   id: "opencode.usage-pace",
   setup(context) {
@@ -33,6 +48,8 @@ export default Plugin.define({
     const [remote, setRemote] = createSignal<ConsoleUsage>()
     const [billed, setBilled] = createSignal<Record<string, Record<Range, Billed>>>()
     const [localModels, setLocalModels] = createSignal<Record<Range, LocalModelUsage[]>>()
+    const [inference, setInference] = createSignal<ReadonlyArray<InferenceModel>>()
+    const [plans, setPlans] = context.storage.store("plans", { initial: {} as Record<string, Plan> })
     const [accounts, setAccounts] = createSignal<readonly Account[]>([])
     const [range, setRange] = createSignal<Range>("24h")
     const [sampleStore, setSamples] = context.storage.store("samples", {
@@ -47,6 +64,7 @@ export default Plugin.define({
     let statsAt = 0
     let consoleAt = 0
     let billedAt = 0
+    let inferenceAt = 0
     let running = false
     let again = false
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -125,10 +143,13 @@ export default Plugin.define({
       const wantStats = now - statsAt > STATS_TTL
       const wantConsole = now - consoleAt > CONSOLE_TTL
       const wantBilled = now - billedAt > CONSOLE_TTL
+      const wantInference = now - inferenceAt > 60 * 60_000
       try {
         // Keep the last good numbers on screen when a source fails; the next trigger retries after the cache window.
         const signIns = consoleAccounts()
-        const [nextLocal, consoles, billedEntries] = await Promise.all([
+        // aislop-ignore-next-line ai-slop/hardcoded-url -- the hosted Console is the documented default, not a hidden env
+        const origin = signIns[0] === undefined ? "https://opencode.ai" : new URL(signIns[0].credential.server).origin
+        const [nextLocal, consoles, billedEntries, nextInference] = await Promise.all([
           wantStats ? loadLocal(context.client).catch(() => undefined) : undefined,
           wantConsole
             ? Promise.all(
@@ -140,20 +161,13 @@ export default Plugin.define({
                 signIns.map((account) => loadBilled(consoleClient(account.credential)).catch(() => undefined)),
               )
             : undefined,
+          wantInference ? loadInference(origin).catch(() => undefined) : undefined,
         ])
         const nextAccounts =
           consoles === undefined ? undefined : signIns.map((account, index) => ({ ...account, usage: consoles[index] }))
         // The page follows the active account only: borrowing another account's numbers mixes two allowances.
         const nextConsole = nextAccounts?.find((account) => account.active)?.usage
-        const nextBilled =
-          billedEntries === undefined
-            ? undefined
-            : Object.fromEntries(
-                signIns.flatMap((account, index) => {
-                  const entry = billedEntries[index]
-                  return entry === undefined ? [] : [[account.credential.id, entry] as const]
-                }),
-              )
+        const nextBilled = billedByCredential(signIns, billedEntries)
         // A failed stats fetch must not burn the cache window: retry on the next trigger instead of holding a
         // possibly empty snapshot for five minutes.
         if (nextLocal !== undefined) {
@@ -161,6 +175,10 @@ export default Plugin.define({
           statsAt = now
         }
         if (wantStats) setLocalModels(localRanges())
+        if (nextInference !== undefined) {
+          setInference(nextInference)
+          inferenceAt = now
+        }
         consoleAt = now
         billedAt = now
         // Only a fetch this cycle attempted and lost means the numbers on screen are older than they look.
@@ -261,6 +279,13 @@ export default Plugin.define({
           billed={billed()}
           local={local()}
           localModels={localModels()}
+          inference={inference()}
+          plans={plans}
+          onPlan={(credentialID, plan) => {
+            void setPlans((draft) => {
+              draft[credentialID] = plan
+            }).catch(() => undefined)
+          }}
           samples={sampleStore}
           range={range()}
           onRange={setRange}
