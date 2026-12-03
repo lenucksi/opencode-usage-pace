@@ -71,11 +71,16 @@ const steps: ReadonlyArray<Step> = [
   },
   {
     name: "aislop",
-    command: ["bun", "x", "aislop", "scan", "--json"],
+    // Pinned: an unpinned `bun x aislop` resolves a different release on every runner, and its output format has
+    // already changed once.
+    command: ["bun", "x", "aislop@0.24.0", "scan", "--json"],
     env: { WARN: "ERR" },
     capture: true,
     report: (stdout) => {
-      const report = JSON.parse(stdout.slice(stdout.indexOf("{"))) as {
+      // `bun x` may print install lines before the report; the root object is the last one that starts at column 0.
+      const root = stdout.lastIndexOf("\n{")
+      const json = stdout.slice(root === -1 ? stdout.indexOf("{") : root + 1)
+      const report = JSON.parse(json) as {
         score?: number
         diagnostics?: ReadonlyArray<unknown>
       }
