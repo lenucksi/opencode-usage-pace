@@ -67,11 +67,19 @@ export function UsageBlock(props: {
 }) {
   const theme = props.context.theme
   const [view, updateView] = props.context.storage.store("view", {
-    initial: { usage: true, billed: true, go: true, openRange: "" },
+    initial: { usage: true, billed: true, go: true, goOpen: {} as Record<string, boolean>, openRange: "" },
   })
-  const toggle = (section: "usage" | "billed" | "go") => {
+  const toggle = (section: "usage" | "billed") => {
     void updateView((draft) => {
       draft[section] = !draft[section]
+    }).catch(() => undefined)
+  }
+  /** Each account folds on its own; `view.go` remains the default for an account without a stored choice. */
+  const goOpen = (id: string) => view.goOpen?.[id] ?? view.go
+  const toggleGo = (id: string) => {
+    void updateView((draft) => {
+      draft.goOpen ??= {}
+      draft.goOpen[id] = !(draft.goOpen[id] ?? draft.go)
     }).catch(() => undefined)
   }
   const toggleRange = (range: "today" | "week" | "month") => {
@@ -235,7 +243,7 @@ export function UsageBlock(props: {
                     context={props.context}
                     label={`Go · ${short(account.label)}`}
                     active={account.active && sessionUsesConsole()}
-                    open={view.go}
+                    open={goOpen(account.credential.id)}
                     summary={`rolling ${go().rolling.percent}%`}
                     summaryColor={pressureColor(
                       theme,
@@ -245,9 +253,9 @@ export function UsageBlock(props: {
                         account.active ? pace("rolling", go().rolling, props.samples()) : undefined,
                       ),
                     )}
-                    onToggle={() => toggle("go")}
+                    onToggle={() => toggleGo(account.credential.id)}
                   />
-                  <Show when={view.go}>
+                  <Show when={goOpen(account.credential.id)}>
                     <For each={WINDOWS}>
                       {(window) => {
                         const value = () => go()[window]
