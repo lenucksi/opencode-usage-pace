@@ -96,6 +96,10 @@ the default. Embeddings and decisions are excluded because they bill input only 
 
 Click a column header to sort, and click a row to highlight it across every column.
 
+![Models section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-models.png)
+
+![Value section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-value.png)
+
 <details>
 <summary>Full page (<code>/ccusage</code>)</summary>
 

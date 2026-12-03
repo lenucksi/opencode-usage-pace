@@ -342,6 +342,23 @@ const inference: InferenceModel[] = [
 ]
 
 const mode = process.argv[2] ?? "sidebar"
+const pageSection = mode === "page-models" ? "models" : mode === "page-value" ? "value" : "usage"
+
+/** A frame that mentions a real path, token prefix or mail address must never become an image. */
+const FORBIDDEN: ReadonlyArray<RegExp> = [
+  /\/var\/home\//,
+  /\/home\//,
+  /\borg_[a-z0-9]{8,}/i,
+  /\boc_sk_[a-z0-9]{6,}/i,
+  /\bst_[a-z0-9]{8,}/i,
+  /\bsk-[a-z0-9]{8,}/i,
+  /@[a-z0-9.-]+\.[a-z]{2,}/i,
+]
+
+const assertNoPii = (text: string) => {
+  const hit = FORBIDDEN.find((pattern) => pattern.test(text))
+  if (hit) throw new Error(`refusing to write ${mode}.json: the frame matches ${hit}`)
+}
 const outDir = path.join(os.homedir(), ".cache", "tmp", "opencode", "design", "opencode-usage-pace", "frames")
 mkdirSync(outDir, { recursive: true })
 
@@ -362,7 +379,7 @@ const setup =
           ),
           { width: 96, height: 24 },
         )
-      : mode === "page"
+      : mode === "page" || mode === "page-models" || mode === "page-value"
         ? await (async () => {
             stubFetch()
             return testRender(
@@ -378,6 +395,7 @@ const setup =
                   onPlan={() => undefined}
                   samples={samples}
                   range="24h"
+                  section={pageSection}
                   onRange={() => undefined}
                   stale={false}
                   onClose={() => undefined}
@@ -406,10 +424,12 @@ const setup =
           )
 
 await setup.flush()
-if (mode === "page") await setup.waitForVisualIdle({ quietFrames: 2, maxFrames: 60 })
+if (mode.startsWith("page")) await setup.waitForVisualIdle({ quietFrames: 2, maxFrames: 60 })
+const frameText = setup.captureCharFrame()
+assertNoPii(frameText)
 const captured = setup.captureSpans()
 const target = path.join(outDir, `${mode}.json`)
 writeFileSync(target, JSON.stringify(captured))
 console.log(target)
-console.log(setup.captureCharFrame())
+console.log(frameText)
 await setup.dispose()

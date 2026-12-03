@@ -21,13 +21,15 @@ export function CcusagePage(props: {
   onPlan: (credentialID: string, plan: Plan) => void
   samples: Samples
   range: Range
+  /** Initial section, so a screenshot harness can open Models or Value directly. */
+  section?: "usage" | "models" | "value"
   onRange: (value: Range) => void
   stale: boolean
   onClose: () => void
 }) {
   const theme = props.context.theme
   const [selected, setSelected] = createSignal<string>()
-  const [section, setSection] = createSignal<"usage" | "models" | "value">("usage")
+  const [section, setSection] = createSignal<"usage" | "models" | "value">(props.section ?? "usage")
   const account = () =>
     props.accounts.find((item) => item.credential.id === selected()) ??
     props.accounts.find((item) => item.active) ??
