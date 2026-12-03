@@ -71,28 +71,42 @@ block and the command-palette entry.
 
 ## Using it
 
-|                          |                                                                                  |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| Sidebar                  | One block per account, plus the local token block; each folds on click           |
-| `details ›`              | Opens the full page (also: `/ccusage`, or the palette entry “Usage and billing”) |
-| `switch account ›`       | Opens the account picker; the chosen credential becomes active immediately       |
-| `usage` `models` `value` | Three sections on the page; `models` is the catalog, `value` is your mix priced  |
-| `1` `2` `3`              | Switch the billed range on the page (chips are clickable too)                    |
-| `esc` `q`                | Back to where you came from                                                      |
+|                                 |                                                                                  |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| Sidebar                         | One block per account, plus the local token block; each folds on click           |
+| `details ›`                     | Opens the full page (also: `/ccusage`, or the palette entry “Usage and billing”) |
+| `switch account ›`              | Opens the account picker; the chosen credential becomes active immediately       |
+| `usage` `models` `value` `help` | Four sections; `models` is the catalog, `value` prices your mix, `help` explains |
+| `1` `2` `3`                     | Switch the billed range on the page (chips are clickable too)                    |
+| `esc` `q`                       | Back to where you came from                                                      |
 
 On the page, one tab per account holds its own Billed, Burn, Models, Requests, Projects and Go block; the tab marked
 with `★` is the account in use. The star only appears while the session's model is served by OpenCode (`opencode` or
 `opencode-go`) — a session on another provider owes no account a star.
+
+## The page
+
+![The full page with one tab per account](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-accounts.png)
+
+![The burn chart with its hatched projection](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/burn-chart.png)
+
+_One tab per account: Billed, Burn, Models, the local provider share and the Go block. The burn chart draws cumulative
+billed spend for the billing month, fills days the Console omits, extends the last seven-day average to the reset and
+marks the projected exhaustion day with `┊`; a real budget's cap is the `╌` line, never invented for Go._
 
 **Models** separates the catalog by purpose — `coding` (chat), `embedding`, `decisions` (Jev-style typed answers) and
 `other` — and lists context, input/output, cache read, data retention, peak factor and the monthly dollar allowance per
 plan. Filters exclude training contributors, non-ZDR or above-30/55-day retention, non-free models and the three models
 the docs list as Global-region only. Retention days come from the Console docs; `?` means undocumented, not zero.
 
+![Models section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-models.png)
+
 **Value** prices _your_ token mix of the selected range on every coding model, shows what the cache reads saved and
 what the current pace still buys, followed by the formula, inputs, assumptions and how to read the table. It needs one
 honest assumption: which Go plan the account has. Set it per account with the `go`/`go-plus`/`go-teams` chips; `go` is
 the default. Embeddings and decisions are excluded because they bill input only and get no Go discount.
+
+![Value section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-value.png)
 
 **Help** maps the sidebar: the element on the left, what it means and where its numbers come from on the right, then
 About, the sections, keys and the documentation links.
@@ -100,18 +114,6 @@ About, the sections, keys and the documentation links.
 ![Help section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-help.png)
 
 Click a column header to sort, and click a row to highlight it across every column.
-
-![Models section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-models.png)
-
-![Value section](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-value.png)
-
-<details>
-<summary>Full page (<code>/ccusage</code>)</summary>
-
-![The full page with two account tabs](https://raw.githubusercontent.com/lenucksi/opencode-usage-pace/master/assets/readme/page-accounts.png)
-
-_One tab per account, the burn chart with its hatched projection, the models table, the local provider share and the
-Go allowance block._
 
 ## How the numbers are made
 
