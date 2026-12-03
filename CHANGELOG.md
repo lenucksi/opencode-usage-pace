@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-03
+
+### Fixed
+
+- Each Go block folds on its own. The sidebar kept one global flag, so collapsing one account collapsed every account;
+  the choice is stored per credential id now, with the old flag as the default.
+
 ## [0.2.7] - 2026-12-03
 
 ### Added
