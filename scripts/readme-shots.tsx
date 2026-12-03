@@ -291,6 +291,10 @@ const inference: InferenceModel[] = [
   {
     id: "hy4-flash",
     name: "Hy4 flash",
+    type: "chat",
+    kind: "chat",
+    free: false,
+    zdr: true,
     context: 1_000_000,
     outputLimit: 384_000,
     input: 0.07,
@@ -305,6 +309,10 @@ const inference: InferenceModel[] = [
   {
     id: "deepseek-v4.1-flash",
     name: "DeepSeek V4.1 Flash",
+    type: "chat",
+    kind: "chat",
+    free: false,
+    zdr: true,
     context: 1_000_000,
     outputLimit: 384_000,
     input: 0.15,
@@ -318,6 +326,10 @@ const inference: InferenceModel[] = [
   {
     id: "glm-5.3",
     name: "GLM 5.3",
+    type: "chat",
+    kind: "chat",
+    free: false,
+    zdr: true,
     context: 200_000,
     outputLimit: 128_000,
     input: 0.56,

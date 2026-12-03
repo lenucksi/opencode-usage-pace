@@ -2,7 +2,23 @@
 // aislop-ignore-next-line ai-slop/hallucinated-import -- provided by the OpenCode host at runtime, never installed
 import type { Plugin } from "@opencode/plugin/tui"
 import { createSignal, For, Show } from "solid-js"
-import { allowance, cacheSaving, costOf, sortRows, type InferenceModel, type Plan, type TokenMix } from "./inference"
+import {
+  allowance,
+  cacheSaving,
+  costOf,
+  DEFAULT_FILTERS,
+  filterModels,
+  MODEL_KINDS,
+  RETENTION_FILTERS,
+  retention,
+  sortRows,
+  type InferenceModel,
+  type ModelFilters,
+  type ModelKind,
+  type Plan,
+  type RetentionFilter,
+  type TokenMix,
+} from "./inference"
 import type { ConsoleUsage, Range } from "./data"
 import type { LocalModelUsage } from "./local"
 import { dollars, tokens } from "./format"
@@ -20,8 +36,27 @@ type Column<Row> = {
   readonly value: (row: Row) => string
 }
 
+const KIND_LABELS: Record<ModelKind, string> = {
+  chat: "coding",
+  embedding: "embedding",
+  decision: "decisions",
+  other: "other",
+}
+
+const RETENTION_LABELS: Record<RetentionFilter, string> = {
+  any: "retention: any",
+  zdr: "retention: ZDR",
+  "30d": "retention: ≤30 d",
+  "55d": "retention: ≤55 d",
+}
+
 const price = (value: number) => `$${Number(value.toFixed(4))}`
 const context = (value: number) => (value === 0 ? "—" : tokens.format(value))
+const retentionLabel = (model: InferenceModel) => {
+  const days = retention(model)
+  if (days === "trains") return "trains"
+  return days === undefined ? "?" : `${days} d`
+}
 
 const pad = (value: string, width: number, align: "left" | "right" | undefined) =>
   (align === "right" ? value.padStart(width) : value.padEnd(width)).slice(0, width)
@@ -103,11 +138,34 @@ function DataTable<Row>(props: {
   )
 }
 
-/** Every catalog model with the columns the docs table lacks: context, tiers and peak pricing. */
+/** One filter chip: purpose, retention and the boolean filters all use it. */
+function Chip(props: { context: Plugin.Context; label: string; active: boolean; onClick: () => void }) {
+  const theme = props.context.theme
+  return (
+    <box
+      flexDirection="row"
+      paddingLeft={1}
+      paddingRight={1}
+      backgroundColor={props.active ? theme.background.raised.max : theme.background.raised.base}
+      onMouseDown={props.onClick}
+    >
+      <text fg={props.active ? theme.text.base : theme.text.muted}>{props.label}</text>
+    </box>
+  )
+}
+
+/** Every catalog model with the columns the docs table lacks: purpose, context, tiers, retention and peak pricing. */
 export function ModelsTable(props: { context: Plugin.Context; models: ReadonlyArray<InferenceModel>; plan: Plan }) {
   const theme = props.context.theme
+  const [filters, setFilters] = createSignal<ModelFilters>(DEFAULT_FILTERS)
+  const patch = (change: Partial<ModelFilters>) => setFilters({ ...filters(), ...change })
+  const cycleRetention = () => {
+    const index = RETENTION_FILTERS.indexOf(filters().retention)
+    patch({ retention: RETENTION_FILTERS[(index + 1) % RETENTION_FILTERS.length]! })
+  }
+  const rows = () => filterModels(props.models, filters())
   const columns: ReadonlyArray<Column<InferenceModel>> = [
-    { key: "model", label: "model", width: 30, sort: (model) => model.name, value: (model) => model.name },
+    { key: "model", label: "model", width: 28, sort: (model) => model.name, value: (model) => model.name },
     {
       key: "ctx",
       label: "ctx",
@@ -141,6 +199,17 @@ export function ModelsTable(props: { context: Plugin.Context; models: ReadonlyAr
       value: (model) => price(model.cacheRead),
     },
     {
+      key: "retention",
+      label: "kept",
+      width: 7,
+      align: "right",
+      sort: (model) => {
+        const days = retention(model)
+        return days === "trains" ? 9998 : days === undefined ? 9999 : days
+      },
+      value: (model) => retentionLabel(model),
+    },
+    {
       key: "peak",
       label: "peak",
       width: 6,
@@ -162,16 +231,48 @@ export function ModelsTable(props: { context: Plugin.Context; models: ReadonlyAr
       <text fg={theme.text.base}>
         <b>Models</b>
         <span style={{ fg: theme.text.muted }}>
-          {` · ${props.models.length} in the Go catalog · ${props.plan} allowance · list price per 1M · click a header to sort`}
+          {` · ${rows().length} of ${props.models.length} · ${props.plan} allowance · list price per 1M`}
         </span>
       </text>
-      <DataTable
-        context={props.context}
-        columns={columns}
-        rows={props.models}
-        keyOf={(model) => model.id}
-        initialSort="in"
-      />
+      <box flexDirection="row" gap={1} flexWrap="wrap">
+        <For each={MODEL_KINDS}>
+          {(kind) => (
+            <Chip
+              context={props.context}
+              label={KIND_LABELS[kind]}
+              active={filters().kind === kind}
+              onClick={() => patch({ kind })}
+            />
+          )}
+        </For>
+      </box>
+      <box flexDirection="row" gap={1} flexWrap="wrap">
+        <Chip
+          context={props.context}
+          label="no training"
+          active={filters().noTraining}
+          onClick={() => patch({ noTraining: !filters().noTraining })}
+        />
+        <Chip
+          context={props.context}
+          label="free only"
+          active={filters().freeOnly}
+          onClick={() => patch({ freeOnly: !filters().freeOnly })}
+        />
+        <Chip
+          context={props.context}
+          label="no global"
+          active={filters().noGlobal}
+          onClick={() => patch({ noGlobal: !filters().noGlobal })}
+        />
+        <Chip
+          context={props.context}
+          label={RETENTION_LABELS[filters().retention]}
+          active={filters().retention !== "any"}
+          onClick={cycleRetention}
+        />
+      </box>
+      <DataTable context={props.context} columns={columns} rows={rows()} keyOf={(model) => model.id} initialSort="in" />
       <Show when={props.models.some((model) => model.tiers.length > 0)}>
         <text fg={theme.text.muted}>
           {`tiers: ${props.models
@@ -185,7 +286,9 @@ export function ModelsTable(props: { context: Plugin.Context; models: ReadonlyAr
         </text>
       </Show>
       <text fg={theme.text.muted}>
-        list price, not what a subscription billed — peak factors apply to their UTC windows
+        {
+          'kept = data retention documented in the Console Go docs (0 d = ZDR); "?" means undocumented here; peak factors apply in their UTC windows; no global excludes the three models the docs list as Global-region only'
+        }
       </text>
     </box>
   )
@@ -204,6 +307,7 @@ export function ValuePanel(props: {
   usage?: ConsoleUsage
 }) {
   const theme = props.context.theme
+  const chat = () => props.models.filter((model) => model.kind === "chat")
   const mix = (): TokenMix => {
     const rows = props.localModels?.[props.range] ?? []
     return {
@@ -217,10 +321,10 @@ export function ValuePanel(props: {
     const rows = [...(props.localModels?.[props.range] ?? [])].toSorted(
       (a, b) => b.input + b.output - (a.input + a.output),
     )
-    return props.models.find((model) => model.id === rows[0]?.model)
+    return chat().find((model) => model.id === rows[0]?.model)
   }
   const entries = () =>
-    props.models
+    chat()
       .filter((model) => model.monthly !== undefined)
       .map((model) => ({ model, cost: costOf(model, mix()) }))
       .filter((entry) => entry.cost > 0)
@@ -277,7 +381,7 @@ export function ValuePanel(props: {
         <span style={{ fg: theme.text.muted }}>
           {` · ${props.range} · same token mix (${tokens.format(mix().input + mix().output)} fresh, ${tokens.format(
             mix().cacheRead,
-          )} cache read) · list price · click a header to sort`}
+          )} cache read) · list price`}
         </span>
       </text>
       <DataTable
@@ -299,10 +403,25 @@ export function ValuePanel(props: {
           {`the ${rolling()}% used leaves ~${dollars.format(buys()!)} of the ${props.plan} 5-hour allowance at this model`}
         </text>
       </Show>
-      <text fg={theme.text.muted}>
-        cheaper is not equivalent: the mix is held fixed, so a weaker model would need more turns; peak factors are not
-        applied
-      </text>
+      <box flexDirection="column">
+        <text fg={theme.text.base}>How to read this</text>
+        <text fg={theme.text.muted}>
+          {"cost = input×in + output×out + cacheRead×cache_r + cacheWrite×cache_w, priced per million tokens."}
+        </text>
+        <text fg={theme.text.muted}>
+          {"Inputs: the selected range's local token mix and the public Go catalog list prices."}
+        </text>
+        <text fg={theme.text.muted}>
+          {
+            "Assumptions: list price, not what a subscription billed; the mix is held fixed, so a weaker model would need more turns; peak and batch factors are not applied; the plan is a per-account assumption; decisions and embeddings are excluded (input-only, no Go discount)."
+          }
+        </text>
+        <text fg={theme.text.muted}>
+          {
+            'Read it as: lower is cheaper for the same work; "current" is your most-used model; percentages are relative to it; the pace line is what the 5-hour budget still buys.'
+          }
+        </text>
+      </box>
     </box>
   )
 }

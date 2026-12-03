@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
   current pace still buys.
 - A per-account assumed Go plan (`go`, `go-plus`, `go-teams`) for the dollar math; the percentages never depend on it.
 - Click-to-sort headers and click-to-highlight rows in the Models and Value tables.
+- Models are separated by purpose (coding, embedding, decisions, other); filters exclude training contributors,
+  non-ZDR/high-retention models, non-free models and the documented Global-region models.
+- A retention column (ZDR, 30/55 days, `?` when undocumented) and an explanation block under Value that states the
+  formula, inputs, assumptions and how to read the table.
 
 ### Changed
 

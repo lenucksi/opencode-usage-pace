@@ -14,9 +14,16 @@ export type InferenceTier = {
   readonly cacheWrite: number
 }
 
+export const MODEL_KINDS = ["chat", "embedding", "decision", "other"] as const
+
+export type ModelKind = (typeof MODEL_KINDS)[number]
+
 export type InferenceModel = {
   readonly id: string
   readonly name: string
+  /** The catalog's raw `type`, kept for display. */
+  readonly type: string
+  readonly kind: ModelKind
   readonly context: number
   readonly outputLimit: number
   readonly input: number
@@ -30,6 +37,13 @@ export type InferenceModel = {
   /** Monthly dollar allowance per Go plan, only on the Go catalog. */
   readonly monthly?: Readonly<Record<Plan, number>>
   readonly featured?: boolean
+  /** The provider may use requests for training; the Go catalog is the only one that says so. */
+  readonly training?: boolean
+  /** Zero data retention. The catalog only says yes/no; the documented days live in `RETENTION_DAYS`. */
+  readonly zdr?: boolean
+  readonly limitedRegions?: boolean
+  /** Both prices are zero. */
+  readonly free: boolean
 }
 
 export type TokenMix = {
@@ -37,6 +51,11 @@ export type TokenMix = {
   readonly output: number
   readonly cacheRead: number
   readonly cacheWrite: number
+}
+
+const kindOf = (type: string): ModelKind => {
+  if (type === "chat" || type === "embedding" || type === "decision") return type
+  return "other"
 }
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
@@ -131,10 +150,13 @@ export function readInference(body: unknown): InferenceModel[] {
       const value = factor(record(multiplier)?.factor)
       return value !== undefined && value > 1 ? [value] : []
     })
+    const go = record(entry.go)
     return [
       {
         id: entry.id,
         name: typeof entry.name === "string" ? entry.name : entry.id,
+        type: typeof entry.type === "string" ? entry.type : "chat",
+        kind: kindOf(typeof entry.type === "string" ? entry.type : "chat"),
         context: number(limits?.context) ?? 0,
         outputLimit: number(limits?.output) ?? 0,
         input: input.base,
@@ -152,9 +174,75 @@ export function readInference(body: unknown): InferenceModel[] {
                 "go-teams": count(monthly["go-teams"]),
               },
             }),
-        ...(record(entry.go)?.featured === true ? { featured: true } : {}),
+        ...(go?.featured === true ? { featured: true } : {}),
+        ...(go?.training === true ? { training: true } : {}),
+        ...(go?.zdr === false ? { zdr: false } : go?.zdr === true ? { zdr: true } : {}),
+        ...(go?.limited_regions === true ? { limitedRegions: true } : {}),
+        free: input.base === 0 && output.base === 0,
       },
     ]
+  })
+}
+
+/**
+ * Data-retention days per model, from the Console Go docs (`console/go.mdx`, retention table, checked 2026-12-03).
+ * Everything else is ZDR when `go.zdr` says so; a model in neither place stays unknown rather than guessed.
+ */
+const RETENTION_DAYS: Readonly<Record<string, number>> = {
+  "grok-4.7": 30,
+  "gpt-6-luna": 30,
+  "gpt-5.6-luna": 30,
+  "claude-haiku-5-5": 30,
+  "gemini-4-argon": 55,
+  "beam-contributor": 30,
+}
+
+/** Models the docs say need the workspace's "Global" region. */
+const GLOBAL_HOSTED: ReadonlySet<string> = new Set(["deepseek-v4.1-flash", "deepseek-v4-pro", "longcat-2.5"])
+
+/** Zero retention, a documented number of days, training, or unknown — never a guess. */
+export function retention(model: InferenceModel): number | "trains" | undefined {
+  if (model.training === true) return "trains"
+  if (model.zdr === true) return 0
+  return RETENTION_DAYS[model.id]
+}
+
+export function globallyHosted(model: InferenceModel) {
+  return GLOBAL_HOSTED.has(model.id)
+}
+
+export type RetentionFilter = "any" | "zdr" | "30d" | "55d"
+
+export type ModelFilters = {
+  readonly kind: ModelKind
+  readonly noTraining: boolean
+  readonly retention: RetentionFilter
+  readonly freeOnly: boolean
+  readonly noGlobal: boolean
+}
+
+export const RETENTION_FILTERS = ["any", "zdr", "30d", "55d"] as const
+
+export const DEFAULT_FILTERS: ModelFilters = {
+  kind: "chat",
+  noTraining: false,
+  retention: "any",
+  freeOnly: false,
+  noGlobal: false,
+}
+
+/** Apply the visible filters; an unknown retention is excluded by a strict retention filter, never folded in. */
+export function filterModels(models: ReadonlyArray<InferenceModel>, filters: ModelFilters) {
+  return models.filter((model) => {
+    if (model.kind !== filters.kind) return false
+    if (filters.noTraining && model.training === true) return false
+    if (filters.freeOnly && !model.free) return false
+    if (filters.noGlobal && globallyHosted(model)) return false
+    const days = retention(model)
+    if (filters.retention === "zdr" && days !== 0) return false
+    if (filters.retention === "30d" && (typeof days !== "number" || days > 30)) return false
+    if (filters.retention === "55d" && (typeof days !== "number" || days > 55)) return false
+    return true
   })
 }
 

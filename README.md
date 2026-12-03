@@ -84,11 +84,17 @@ On the page, one tab per account holds its own Billed, Burn, Models, Requests, P
 with `★` is the account in use. The star only appears while the session's model is served by OpenCode (`opencode` or
 `opencode-go`) — a session on another provider owes no account a star.
 
-**Models** lists the Go catalog with the columns the docs table lacks: context, input/output, cache read, peak factor
-and the monthly dollar allowance per plan. **Value** prices _your_ token mix of the selected range on every Go model,
-shows what the cache reads saved and what the current pace still buys. It needs one honest assumption: which Go plan the
-account has. Set it per account with the `go`/`go-plus`/`go-teams` chips; `go` is the default. Click a column header to sort, and
-click a row to highlight it across every column.
+**Models** separates the catalog by purpose — `coding` (chat), `embedding`, `decisions` (Jev-style typed answers) and
+`other` — and lists context, input/output, cache read, data retention, peak factor and the monthly dollar allowance per
+plan. Filters exclude training contributors, non-ZDR or above-30/55-day retention, non-free models and the three models
+the docs list as Global-region only. Retention days come from the Console docs; `?` means undocumented, not zero.
+
+**Value** prices _your_ token mix of the selected range on every coding model, shows what the cache reads saved and
+what the current pace still buys, followed by the formula, inputs, assumptions and how to read the table. It needs one
+honest assumption: which Go plan the account has. Set it per account with the `go`/`go-plus`/`go-teams` chips; `go` is
+the default. Embeddings and decisions are excluded because they bill input only and get no Go discount.
+
+Click a column header to sort, and click a row to highlight it across every column.
 
 <details>
 <summary>Full page (<code>/ccusage</code>)</summary>
