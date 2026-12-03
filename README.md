@@ -71,17 +71,24 @@ block and the command-palette entry.
 
 ## Using it
 
-|                    |                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------- |
-| Sidebar            | One block per account, plus the local token block; each folds on click           |
-| `details ›`        | Opens the full page (also: `/ccusage`, or the palette entry “Usage and billing”) |
-| `switch account ›` | Opens the account picker; the chosen credential becomes active immediately       |
-| `1` `2` `3`        | Switch the billed range on the page (chips are clickable too)                    |
-| `esc` `q`          | Back to where you came from                                                      |
+|                          |                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| Sidebar                  | One block per account, plus the local token block; each folds on click           |
+| `details ›`              | Opens the full page (also: `/ccusage`, or the palette entry “Usage and billing”) |
+| `switch account ›`       | Opens the account picker; the chosen credential becomes active immediately       |
+| `usage` `models` `value` | Three sections on the page; `models` is the catalog, `value` is your mix priced  |
+| `1` `2` `3`              | Switch the billed range on the page (chips are clickable too)                    |
+| `esc` `q`                | Back to where you came from                                                      |
 
 On the page, one tab per account holds its own Billed, Burn, Models, Requests, Projects and Go block; the tab marked
 with `★` is the account in use. The star only appears while the session's model is served by OpenCode (`opencode` or
 `opencode-go`) — a session on another provider owes no account a star.
+
+**Models** lists the Go catalog with the columns the docs table lacks: context, input/output, cache read, peak factor
+and the monthly dollar allowance per plan. **Value** prices _your_ token mix of the selected range on every Go model,
+shows what the cache reads saved and what the current pace still buys. It needs one honest assumption: which Go plan the
+account has. Set it per account with the `go`/`go-plus`/`go-teams` chips; `go` is the default. Click a column header to sort, and
+click a row to highlight it across every column.
 
 <details>
 <summary>Full page (<code>/ccusage</code>)</summary>
@@ -108,6 +115,10 @@ $48. Showing only one of them hides either your real spend or your real token ap
 prices at `0` shows `~$x.xx` instead: the catalog list price for those tokens, marked with `~` and never counted as
 billed.
 
+**Models and Value.** The catalog comes from the public `/inference/go/v1/models`; it is the only source of context
+sizes, peak multipliers and the monthly dollar allowance per plan. Prices are list prices — a subscription bills these
+tokens at zero — and peak factors are printed, not applied, because they depend on the UTC hour a request runs.
+
 **Pace.** The three Go meters are shares of their own allowances — the Console documents a 5-hour window at 20% of the
 monthly allowance, a week at 50% and a month at 100%. The plugin samples each meter on every refresh (persisted, capped
 at 120 samples) and projects the current slope: `100% in 2h`. A projection needs a baseline older than five minutes, is
@@ -125,18 +136,19 @@ dollar cap is invented for it.
 
 ## Data sources
 
-| Purpose                     | Endpoint                                                        |
-| --------------------------- | --------------------------------------------------------------- |
-| Local token totals          | host client `session.stats` (`session.stats` over the local DB) |
-| Local per-provider share    | local `session_v2` table (`model`, `tokens_*`, `time_updated`)  |
-| Billed totals               | `GET …/api/usage/summary?range=24h\|7d\|30d`                    |
-| Daily billed series + today | `GET …/api/v2/usage/export?range=7d\|30d` (CSV)                 |
-| Daily series fallback       | `GET …/api/usage/cost-by-day?range=30d&bucket=day`              |
-| Per-model rows              | `GET …/api/usage/models?range=…&pageSize=100&page=N`            |
-| Go allowance                | `GET https://opencode.ai/zen/go/v1/usage`                       |
-| Workspace budgets           | `GET …/api/policies/current-budgets` (403/`[]` = no policy)     |
-| Recent requests             | `GET …/api/request-logs?limit=20`                               |
-| Project totals              | `GET …/api/usage/cost-by-project?range=…`                       |
+| Purpose                     | Endpoint                                                            |
+| --------------------------- | ------------------------------------------------------------------- |
+| Local token totals          | host client `session.stats` (`session.stats` over the local DB)     |
+| Local per-provider share    | local `session_v2` table (`model`, `tokens_*`, `time_updated`)      |
+| Billed totals               | `GET …/api/usage/summary?range=24h\|7d\|30d`                        |
+| Daily billed series + today | `GET …/api/v2/usage/export?range=7d\|30d` (CSV)                     |
+| Daily series fallback       | `GET …/api/usage/cost-by-day?range=30d&bucket=day`                  |
+| Per-model rows              | `GET …/api/usage/models?range=…&pageSize=100&page=N`                |
+| Go allowance                | `GET https://opencode.ai/inference/go/v1/usage` (`/zen/…` fallback) |
+| Model catalog (public)      | `GET https://opencode.ai/inference/go/v1/models`                    |
+| Workspace budgets           | `GET …/api/policies/current-budgets` (403/`[]` = no policy)         |
+| Recent requests             | `GET …/api/request-logs?limit=20`                                   |
+| Project totals              | `GET …/api/usage/cost-by-project?range=…`                           |
 
 The Console routes are undocumented apart from the CSV export and can change without notice. The plugin keeps showing
 the local block and names a real break (`format changed`, `HTTP 5xx`) instead of drawing a plausible zero. The
@@ -161,6 +173,8 @@ is open at a time. The headline keeps fresh tokens so cache traffic does not dom
 - The **per-provider share** comes from the session table, so a session that switched models counts towards its last
   model. The share is scaled to the exact `session.stats` headline, which keeps the rows adding up but makes the split
   approximate for very long sessions.
+- **The Go plan is an assumption.** No endpoint we found reports it, so the Value tab uses the per-account setting
+  (`go` by default). The percentages are unaffected; only the dollar math changes.
 - **Pace needs five minutes** of samples before it projects anything; until then you see the reset time.
 - **Cache-write tokens are usually zero on Go** (OpenAI-style caching does not charge writes). They only become
   interesting with providers that do, such as direct Anthropic.

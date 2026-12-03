@@ -4,6 +4,8 @@ import type { Plugin } from "@opencode/plugin/tui"
 import { createSignal, For, Show } from "solid-js"
 import { RANGES, usesConsole, type Account, type Billed, type LocalUsage, type Range } from "./data"
 import { AccountPanel } from "./panel"
+import { ModelsTable, ValuePanel } from "./inference-panel"
+import { PLANS, type InferenceModel, type Plan } from "./inference"
 import type { LocalModelUsage } from "./local"
 import type { Samples } from "./pace"
 
@@ -14,6 +16,9 @@ export function CcusagePage(props: {
   billed?: Record<string, Record<Range, Billed>>
   local?: LocalUsage
   localModels?: Record<Range, LocalModelUsage[]>
+  inference?: ReadonlyArray<InferenceModel>
+  plans: Record<string, Plan>
+  onPlan: (credentialID: string, plan: Plan) => void
   samples: Samples
   range: Range
   onRange: (value: Range) => void
@@ -22,11 +27,26 @@ export function CcusagePage(props: {
 }) {
   const theme = props.context.theme
   const [selected, setSelected] = createSignal<string>()
+  const [section, setSection] = createSignal<"usage" | "models" | "value">("usage")
   const account = () =>
     props.accounts.find((item) => item.credential.id === selected()) ??
     props.accounts.find((item) => item.active) ??
     props.accounts[0]
   const sessionUsesConsole = () => usesConsole(props.context.data.session.get(props.sessionID ?? "")?.model)
+  const plan = (): Plan => props.plans[account()?.credential.id ?? ""] ?? "go"
+  const sectionChip = (value: "usage" | "models" | "value") => (
+    <box
+      flexDirection="row"
+      paddingLeft={1}
+      paddingRight={1}
+      backgroundColor={section() === value ? theme.background.raised.max : theme.background.raised.base}
+      onMouseDown={() => setSection(value)}
+    >
+      <text fg={section() === value ? theme.text.base : theme.text.muted}>
+        {section() === value ? <b>{value}</b> : value}
+      </text>
+    </box>
+  )
   const chip = (value: Range, index: number) => {
     const active = () => value === props.range
     return (
@@ -66,6 +86,11 @@ export function CcusagePage(props: {
             </box>
           </box>
           <box flexDirection="row" gap={1}>
+            {sectionChip("usage")}
+            {sectionChip("models")}
+            {sectionChip("value")}
+          </box>
+          <box flexDirection="row" gap={1}>
             <For each={props.accounts}>
               {(item) => (
                 <box
@@ -89,7 +114,41 @@ export function CcusagePage(props: {
               )}
             </For>
           </box>
-          <Show when={account()}>
+          <Show when={section() === "value"}>
+            <box flexDirection="row" gap={1}>
+              <text fg={theme.text.muted}>{"assumed plan"}</text>
+              <For each={PLANS}>
+                {(value) => (
+                  <box
+                    flexDirection="row"
+                    paddingLeft={1}
+                    paddingRight={1}
+                    backgroundColor={plan() === value ? theme.background.raised.max : theme.background.raised.base}
+                    onMouseDown={() => {
+                      const current = account()
+                      if (current !== undefined) props.onPlan(current.credential.id, value)
+                    }}
+                  >
+                    <text fg={plan() === value ? theme.text.base : theme.text.muted}>{value}</text>
+                  </box>
+                )}
+              </For>
+            </box>
+            <ValuePanel
+              context={props.context}
+              models={props.inference ?? []}
+              plan={plan()}
+              localModels={props.localModels}
+              range={props.range}
+              usage={account()?.usage}
+            />
+          </Show>
+          <Show when={section() === "models"}>
+            <Show when={props.inference} fallback={<text fg={theme.text.muted}>Loading model catalog…</text>}>
+              {(models) => <ModelsTable context={props.context} models={models()} plan={plan()} />}
+            </Show>
+          </Show>
+          <Show when={section() === "usage" && account()}>
             {(current) => (
               <AccountPanel
                 context={props.context}

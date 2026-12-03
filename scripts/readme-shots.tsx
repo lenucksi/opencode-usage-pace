@@ -15,6 +15,8 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { CcusagePage } from "../src/page"
+import { ModelsTable, ValuePanel } from "../src/inference-panel"
+import type { InferenceModel } from "../src/inference"
 import { UsageBlock } from "../src/sidebar"
 import type { Account, Billed, ConsoleUsage, LocalModelUsage, LocalUsage, Range } from "../src/data"
 
@@ -285,50 +287,111 @@ const stubFetch = () => {
   }) as typeof fetch
 }
 
+const inference: InferenceModel[] = [
+  {
+    id: "hy4-flash",
+    name: "Hy4 flash",
+    context: 1_000_000,
+    outputLimit: 384_000,
+    input: 0.07,
+    output: 0.281,
+    cacheRead: 0.003,
+    cacheWrite: 0,
+    tiers: [],
+    peak: 2,
+    monthly: { go: 100, "go-plus": 200, "go-teams": 105 },
+    featured: true,
+  },
+  {
+    id: "deepseek-v4.1-flash",
+    name: "DeepSeek V4.1 Flash",
+    context: 1_000_000,
+    outputLimit: 384_000,
+    input: 0.15,
+    output: 0.6,
+    cacheRead: 0.003,
+    cacheWrite: 0,
+    tiers: [],
+    monthly: { go: 100, "go-plus": 200, "go-teams": 105 },
+    featured: true,
+  },
+  {
+    id: "glm-5.3",
+    name: "GLM 5.3",
+    context: 200_000,
+    outputLimit: 128_000,
+    input: 0.56,
+    output: 1.76,
+    cacheRead: 0.104,
+    cacheWrite: 0.7,
+    tiers: [{ above: 200_000, input: 1.12, output: 3.52, cacheRead: 0.208, cacheWrite: 0.7 }],
+    monthly: { go: 200, "go-plus": 400, "go-teams": 210 },
+  },
+]
+
 const mode = process.argv[2] ?? "sidebar"
 const outDir = path.join(os.homedir(), ".cache", "tmp", "opencode", "design", "opencode-usage-pace", "frames")
 mkdirSync(outDir, { recursive: true })
 
 const setup =
-  mode === "page"
-    ? await (async () => {
-        stubFetch()
-        return testRender(
+  mode === "models"
+    ? await testRender(() => <ModelsTable context={context} models={inference} plan="go" />, { width: 96, height: 30 })
+    : mode === "value"
+      ? await testRender(
           () => (
-            <CcusagePage
+            <ValuePanel
               context={context}
-              accounts={accounts}
-              billed={billedByAccount}
-              local={local}
+              models={inference}
+              plan="go"
               localModels={localModels}
-              samples={samples}
               range="24h"
-              onRange={() => undefined}
-              stale={false}
-              onClose={() => undefined}
+              usage={accounts[1]!.usage}
             />
           ),
-          { width: 110, height: 70 },
+          { width: 96, height: 24 },
         )
-      })()
-    : await testRender(
-        () => (
-          <UsageBlock
-            context={context}
-            sessionID="ses_fixture"
-            local={() => local}
-            remote={() => accounts[1]!.usage}
-            accounts={() => accounts}
-            billed={() => billedByAccount}
-            localModels={() => localModels}
-            samples={() => samples}
-            stale={() => false}
-            onOpen={() => undefined}
-            onSwitchAccounts={() => undefined}
-          />
-        ),
-        { width: 46, height: 40 },
-      )
+      : mode === "page"
+        ? await (async () => {
+            stubFetch()
+            return testRender(
+              () => (
+                <CcusagePage
+                  context={context}
+                  accounts={accounts}
+                  billed={billedByAccount}
+                  local={local}
+                  localModels={localModels}
+                  inference={inference}
+                  plans={{ cred_personal: "go" }}
+                  onPlan={() => undefined}
+                  samples={samples}
+                  range="24h"
+                  onRange={() => undefined}
+                  stale={false}
+                  onClose={() => undefined}
+                />
+              ),
+              { width: 110, height: 70 },
+            )
+          })()
+        : await testRender(
+            () => (
+              <UsageBlock
+                context={context}
+                sessionID="ses_fixture"
+                local={() => local}
+                remote={() => accounts[1]!.usage}
+                accounts={() => accounts}
+                billed={() => billedByAccount}
+                localModels={() => localModels}
+                samples={() => samples}
+                stale={() => false}
+                onOpen={() => undefined}
+                onSwitchAccounts={() => undefined}
+              />
+            ),
+            { width: 46, height: 40 },
+          )
 
 await setup.flush()
 if (mode === "page") await setup.waitForVisualIdle({ quietFrames: 2, maxFrames: 60 })

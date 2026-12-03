@@ -135,6 +135,32 @@ describe("loadConsole", () => {
     expect(await loadConsole(client())).toBeUndefined()
   })
 
+  test("falls back to the legacy usage path when the documented one fails", async () => {
+    const urls = respond([
+      ["/inference/go/v1/usage", 500],
+      ["/zen/go/v1/usage", { usage: { rolling: meter, weekly: meter, monthly: meter } }],
+      ["/api/policies/current-budgets", 403],
+      ["/api/v2/usage/export", csvToday],
+    ])
+    const value = await loadConsole(client())
+    expect(value?.go?.rolling.percent).toBe(7)
+    expect(value?.problems).toEqual([])
+    expect(urls.some((url) => url.includes("/inference/go/v1/usage"))).toBe(true)
+    expect(urls.some((url) => url.includes("/zen/go/v1/usage"))).toBe(true)
+  })
+
+  test("names the gap when both usage paths fail", async () => {
+    respond([
+      ["/inference/go/v1/usage", 500],
+      ["/zen/go/v1/usage", 503],
+      ["/api/policies/current-budgets", 403],
+      ["/api/v2/usage/export", csvToday],
+    ])
+    const value = await loadConsole(client())
+    expect(value?.go).toBeUndefined()
+    expect(value?.problems).toContain("Go allowance: HTTP 503")
+  })
+
   test("calls a 200 without the meters a format change", async () => {
     respond([
       ["/zen/go/v1/usage", { usage: { rolling: meter } }],

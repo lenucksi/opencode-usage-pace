@@ -135,7 +135,7 @@ async function readDays(client: ConsoleClient, problems: string[]) {
  */
 export async function loadConsole(client: ConsoleClient): Promise<ConsoleUsage | undefined> {
   const [go, budgets, exportCsv] = await Promise.all([
-    readWithStatus(`${client.origin}/zen/go/v1/usage`, client.goHeaders),
+    readUsage(client),
     readWithStatus(`${client.server}/api/policies/current-budgets`, client.headers),
     readWithStatus(`${client.server}/api/v2/usage/export?range=30d`, client.headers, "text"),
   ])
@@ -262,6 +262,16 @@ export function daysFromCsv(rows: ReadonlyArray<UsageCsvRow>) {
     })
   }
   return [...merged.values()].toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
+ * The documented Go allowance path, with the legacy one as fallback. The host itself still calls `/zen`, so both are
+ * live; preferring the documented path means the plugin survives the legacy alias being removed.
+ */
+async function readUsage(client: ConsoleClient) {
+  const documented = await readWithStatus(`${client.origin}/inference/go/v1/usage`, client.goHeaders)
+  if (documented.status === 200) return documented
+  return readWithStatus(`${client.origin}/zen/go/v1/usage`, client.goHeaders)
 }
 
 /** One request with its status, so a refusal becomes a visible note instead of a silent zero. */
