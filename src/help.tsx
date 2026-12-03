@@ -33,6 +33,31 @@ const ROWS: ReadonlyArray<HelpRow> = [
   { left: "switch account ›", description: "Picks another Console credential" },
 ]
 
+const DOCS: ReadonlyArray<{ label: string; url: string }> = [
+  { label: "README", url: "https://github.com/lenucksi/opencode-usage-pace#readme" },
+  { label: "Console models", url: "https://opencode.ai/docs/console/models/" },
+  { label: "Console Go", url: "https://opencode.ai/console/go" },
+  { label: "Usage export API", url: "https://opencode.ai/docs/console/api/usage-export/" },
+]
+
+/** The plugin runtime exposes no URL opener, so the system browser is started by the host process. */
+function openExternal(url: string, onError: (message: string) => void) {
+  const command =
+    process.platform === "darwin"
+      ? ["open", url]
+      : process.platform === "win32"
+        ? ["cmd", "/c", "start", "", url]
+        : ["xdg-open", url]
+  try {
+    const proc = Bun.spawn(command, { stdout: "ignore", stderr: "ignore" })
+    void proc.exited.then((code) => {
+      if (code !== 0) onError(`Could not open ${url}`)
+    })
+  } catch {
+    onError(`Could not open ${url}`)
+  }
+}
+
 export function HelpPanel(props: {
   context: Plugin.Context
   onSection: (section: "usage" | "models" | "value") => void
@@ -107,11 +132,19 @@ export function HelpPanel(props: {
       <box flexDirection="column">
         <text fg={theme.text.base}>
           <b>Docs</b>
+          <span style={{ fg: theme.text.muted }}>{" · click to open"}</span>
         </text>
-        <text fg={theme.text.muted}>{"README             https://github.com/lenucksi/opencode-usage-pace#readme"}</text>
-        <text fg={theme.text.muted}>{"Console models     https://opencode.ai/docs/console/models/"}</text>
-        <text fg={theme.text.muted}>{"Console Go         https://opencode.ai/console/go"}</text>
-        <text fg={theme.text.muted}>{"Usage export API   https://opencode.ai/docs/console/api/usage-export/"}</text>
+        <For each={DOCS}>
+          {(item) => (
+            <box
+              onMouseDown={() =>
+                openExternal(item.url, (message) => props.context.ui.toast.show({ message, variant: "error" }))
+              }
+            >
+              <text fg={theme.text.muted}>{`${item.label.padEnd(18)}${item.url}  ↗`}</text>
+            </box>
+          )}
+        </For>
       </box>
     </box>
   )
