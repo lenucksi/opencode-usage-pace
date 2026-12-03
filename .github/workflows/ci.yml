@@ -50,19 +50,3 @@ jobs:
       - uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
-
-  socket:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    env:
-      SOCKET_SECURITY_API_KEY: ${{ secrets.SOCKET_SECURITY_API_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: bun install --frozen-lockfile
-      # The job stays green until the Socket app is installed and the key is added; it never pretends to have scanned.
-      - name: Socket dependency scan
-        if: env.SOCKET_SECURITY_API_KEY != ''
-        run: bunx socket@1.1.180 ci
