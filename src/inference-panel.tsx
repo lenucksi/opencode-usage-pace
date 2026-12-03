@@ -227,69 +227,73 @@ export function ModelsTable(props: { context: Plugin.Context; models: ReadonlyAr
     },
   ]
   return (
-    <box flexDirection="column">
+    <box flexDirection="column" gap={1}>
       <text fg={theme.text.base}>
         <b>Models</b>
         <span style={{ fg: theme.text.muted }}>
           {` · ${rows().length} of ${props.models.length} · ${props.plan} allowance · list price per 1M`}
         </span>
       </text>
-      <box flexDirection="row" gap={1} flexWrap="wrap">
-        <For each={MODEL_KINDS}>
-          {(kind) => (
-            <Chip
-              context={props.context}
-              label={KIND_LABELS[kind]}
-              active={filters().kind === kind}
-              onClick={() => patch({ kind })}
-            />
-          )}
-        </For>
-      </box>
-      <box flexDirection="row" gap={1} flexWrap="wrap">
-        <Chip
-          context={props.context}
-          label="no training"
-          active={filters().noTraining}
-          onClick={() => patch({ noTraining: !filters().noTraining })}
-        />
-        <Chip
-          context={props.context}
-          label="free only"
-          active={filters().freeOnly}
-          onClick={() => patch({ freeOnly: !filters().freeOnly })}
-        />
-        <Chip
-          context={props.context}
-          label="no global"
-          active={filters().noGlobal}
-          onClick={() => patch({ noGlobal: !filters().noGlobal })}
-        />
-        <Chip
-          context={props.context}
-          label={RETENTION_LABELS[filters().retention]}
-          active={filters().retention !== "any"}
-          onClick={cycleRetention}
-        />
+      <box flexDirection="column" gap={1}>
+        <box flexDirection="row" gap={1} flexWrap="wrap">
+          <For each={MODEL_KINDS}>
+            {(kind) => (
+              <Chip
+                context={props.context}
+                label={KIND_LABELS[kind]}
+                active={filters().kind === kind}
+                onClick={() => patch({ kind })}
+              />
+            )}
+          </For>
+        </box>
+        <box flexDirection="row" gap={1} flexWrap="wrap">
+          <Chip
+            context={props.context}
+            label="no training"
+            active={filters().noTraining}
+            onClick={() => patch({ noTraining: !filters().noTraining })}
+          />
+          <Chip
+            context={props.context}
+            label="free only"
+            active={filters().freeOnly}
+            onClick={() => patch({ freeOnly: !filters().freeOnly })}
+          />
+          <Chip
+            context={props.context}
+            label="no global"
+            active={filters().noGlobal}
+            onClick={() => patch({ noGlobal: !filters().noGlobal })}
+          />
+          <Chip
+            context={props.context}
+            label={RETENTION_LABELS[filters().retention]}
+            active={filters().retention !== "any"}
+            onClick={cycleRetention}
+          />
+        </box>
       </box>
       <DataTable context={props.context} columns={columns} rows={rows()} keyOf={(model) => model.id} initialSort="in" />
-      <Show when={props.models.some((model) => model.tiers.length > 0)}>
+      <box flexDirection="column" gap={1}>
+        <Show when={props.models.some((model) => model.tiers.length > 0)}>
+          <text fg={theme.text.muted}>
+            {`tiers: ${props.models
+              .filter((model) => model.tiers.length > 0)
+              .slice(0, 3)
+              .map(
+                (model) =>
+                  `${model.id} >${context(model.tiers[0]!.above)} ${price(model.tiers[0]!.input)}/${price(model.tiers[0]!.output)}`,
+              )
+              .join(" · ")}`}
+          </text>
+        </Show>
         <text fg={theme.text.muted}>
-          {`tiers: ${props.models
-            .filter((model) => model.tiers.length > 0)
-            .slice(0, 3)
-            .map(
-              (model) =>
-                `${model.id} >${context(model.tiers[0]!.above)} ${price(model.tiers[0]!.input)}/${price(model.tiers[0]!.output)}`,
-            )
-            .join(" · ")}`}
+          {
+            'kept = data retention documented in the Console Go docs (0 d = ZDR); "?" means undocumented here; peak factors apply in their UTC windows; no global excludes the three models the docs list as Global-region only'
+          }
         </text>
-      </Show>
-      <text fg={theme.text.muted}>
-        {
-          'kept = data retention documented in the Console Go docs (0 d = ZDR); "?" means undocumented here; peak factors apply in their UTC windows; no global excludes the three models the docs list as Global-region only'
-        }
-      </text>
+      </box>
     </box>
   )
 }
@@ -375,7 +379,7 @@ export function ValuePanel(props: {
     },
   ]
   return (
-    <box flexDirection="column">
+    <box flexDirection="column" gap={1}>
       <text fg={theme.text.base}>
         <b>Value</b>
         <span style={{ fg: theme.text.muted }}>
@@ -391,19 +395,21 @@ export function ValuePanel(props: {
         keyOf={(entry) => entry.model.id}
         initialSort="cost"
       />
-      <Show when={current()}>
-        {(model) => (
-          <text fg={theme.text.muted}>
-            {`cache read saved ${dollars.format(cacheSaving(model(), mix()))} against paying the input price for the same tokens`}
-          </text>
-        )}
-      </Show>
-      <Show when={buys() !== undefined}>
-        <text fg={theme.text.muted}>
-          {`the ${rolling()}% used leaves ~${dollars.format(buys()!)} of the ${props.plan} 5-hour allowance at this model`}
-        </text>
-      </Show>
       <box flexDirection="column">
+        <Show when={current()}>
+          {(model) => (
+            <text fg={theme.text.muted}>
+              {`cache read saved ${dollars.format(cacheSaving(model(), mix()))} against paying the input price for the same tokens`}
+            </text>
+          )}
+        </Show>
+        <Show when={buys() !== undefined}>
+          <text fg={theme.text.muted}>
+            {`the ${rolling()}% used leaves ~${dollars.format(buys()!)} of the ${props.plan} 5-hour allowance at this model`}
+          </text>
+        </Show>
+      </box>
+      <box flexDirection="column" gap={1}>
         <text fg={theme.text.base}>How to read this</text>
         <text fg={theme.text.muted}>
           {"cost = input×in + output×out + cacheRead×cache_r + cacheWrite×cache_w, priced per million tokens."}
