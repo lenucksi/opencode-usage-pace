@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-12-04
+
+### Fixed
+
+- A folded Go heading names the most urgent window — highest pressure, then highest percentage — instead of always
+  `rolling`, so an exhausted weekly or monthly allowance stays visible while collapsed.
+
 ## [0.2.8] - 2026-12-03
 
 ### Fixed
