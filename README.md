@@ -93,7 +93,8 @@ tab marked with `★` is the account in use. The star only appears while the ses
 
 _One tab per account: Billed, Burn, Models, the local provider share and the Go block. The burn chart draws cumulative
 billed spend for the billing month, fills days the Console omits, extends the last seven-day average to the reset and
-marks the projected exhaustion day with `┊`; a real budget's cap is the `╌` line, never invented for Go._
+marks the projected exhaustion day with `┊`, and draws every column after it in the warning colour — the overshoot
+beyond 100 %. A real budget's cap is the `╌` line, never invented for Go._
 
 **Models** separates the catalog by purpose — `coding` (chat), `embedding`, `decisions` (Jev-style typed answers) and
 `other` — and lists context, input/output, cache read, data retention, peak factor and the monthly dollar allowance per

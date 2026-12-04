@@ -157,6 +157,9 @@ const accounts: Account[] = [
   },
 ]
 
+const pageUsage = usage([12, 36, 60], 4 * hour, 441_200_000, 1_214)
+const pageAccounts: Account[] = [accounts[0]!, { ...accounts[1]!, usage: pageUsage }]
+
 const worstUsage: ConsoleUsage = {
   go: {
     rolling: { percent: 11, limited: false, resetsAt: now + 7 * hour },
@@ -483,7 +486,7 @@ const setup =
                   () => (
                     <CcusagePage
                       context={context}
-                      accounts={accounts}
+                      accounts={pageAccounts}
                       billed={billedByAccount}
                       local={local}
                       localModels={localModels}
