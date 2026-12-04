@@ -6,19 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.2.9] - 2026-12-04
+## [0.2.10] - 2026-12-04
 
-### Fixed
-
-- A folded Go heading names the most urgent window — highest pressure, then highest percentage — instead of always
-  `rolling`, so an exhausted weekly or monthly allowance stays visible while collapsed.
-
-## [0.2.8] - 2026-12-03
+_0.2.8 and 0.2.9 were tagged during a release that was stopped before publishing; their fixes ship here._
 
 ### Fixed
 
 - Each Go block folds on its own. The sidebar kept one global flag, so collapsing one account collapsed every account;
   the choice is stored per credential id now, with the old flag as the default.
+- A folded Go heading names the most urgent window — highest pressure, then highest percentage — instead of always
+  `rolling`, so an exhausted weekly or monthly allowance stays visible while collapsed.
+
+### Changed
+
+- The README burn chart now shows the overshoot beyond 100 % in the warning colour, after the exhaustion marker.
 
 ## [0.2.7] - 2026-12-03
 
