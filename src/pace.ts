@@ -51,6 +51,21 @@ export function paceDriven(percent: number, limited: boolean, eta: number | unde
   return eta !== undefined && pressure(percent, limited, eta) !== pressure(percent, limited, undefined)
 }
 
+const PRESSURE_ORDER: ReadonlyArray<Pressure> = ["plenty", "steady", "watching", "close", "critical"]
+
+export function pressureRank(value: Pressure) {
+  return PRESSURE_ORDER.indexOf(value)
+}
+
+/** The meter a folded heading should name: the most urgent one, then the higher percentage. */
+export function mostUrgent<Entry extends { readonly percent: number; readonly pressure: Pressure }>(
+  entries: ReadonlyArray<Entry>,
+) {
+  return [...entries].toSorted(
+    (a, b) => pressureRank(b.pressure) - pressureRank(a.pressure) || b.percent - a.percent,
+  )[0]
+}
+
 export function blend(from: RGBA, to: RGBA, amount: number) {
   const [r1, g1, b1] = from.toInts()
   const [r2, g2, b2] = to.toInts()

@@ -20,6 +20,8 @@ import type { InferenceModel } from "../src/inference"
 import { UsageBlock } from "../src/sidebar"
 import type { Account, Billed, ConsoleUsage, LocalModelUsage, LocalUsage, Range } from "../src/data"
 
+const mode = process.argv[2] ?? "sidebar"
+
 const color = (r: number, g: number, b: number) => RGBA.fromInts(r, g, b)
 const feedback = (r: number, g: number, b: number) => ({ base: color(r, g, b), muted: color(r, g, b) })
 const ramp = Array.from({ length: 256 }, () => color(88, 166, 255))
@@ -155,6 +157,24 @@ const accounts: Account[] = [
   },
 ]
 
+const worstUsage: ConsoleUsage = {
+  go: {
+    rolling: { percent: 11, limited: false, resetsAt: now + 7 * hour },
+    weekly: { percent: 100, limited: false, resetsAt: now + 3 * day },
+    monthly: { percent: 50, limited: false, resetsAt: now + 9 * day },
+  },
+  goToday: { date: date(0), tokens: 1_612_000_000, requests: 1_214 },
+  budgets: [],
+  days: [],
+}
+
+const worstAccount: Account = {
+  credential: { id: "cred_worst", kind: "key", secret: "fixture", server: "http://127.0.0.1:9/console", active: true },
+  label: "worst demo",
+  active: true,
+  usage: worstUsage,
+}
+
 const paceUsage: ConsoleUsage = {
   go: {
     rolling: { percent: 90, limited: false, resetsAt: now + 7 * hour },
@@ -202,7 +222,7 @@ const samples = {
 } as Parameters<typeof UsageBlock>[0]["samples"] extends () => infer Value ? Value : never
 
 const store = (_key: string, options: { initial: Record<string, unknown> }) => {
-  const state = { ...options.initial }
+  const state = { ...options.initial, ...(mode === "worst" ? { go: false } : {}) }
   return [state, async (mutation: (draft: Record<string, unknown>) => void) => mutation(state)] as const
 }
 
@@ -377,7 +397,6 @@ const inference: InferenceModel[] = [
   },
 ]
 
-const mode = process.argv[2] ?? "sidebar"
 const pageSection =
   mode === "page-models" ? "models" : mode === "page-value" ? "value" : mode === "page-help" ? "help" : "usage"
 
@@ -400,87 +419,106 @@ const outDir = path.join(os.homedir(), ".cache", "tmp", "opencode", "design", "o
 mkdirSync(outDir, { recursive: true })
 
 const setup =
-  mode === "pace"
+  mode === "worst"
     ? await testRender(
         () => (
           <UsageBlock
             context={context}
             sessionID="ses_fixture"
             local={() => local}
-            remote={() => paceAccount.usage}
-            accounts={() => [paceAccount]}
-            billed={() => ({ cred_pace: billedByAccount.cred_work })}
-            localModels={() => localModels}
-            samples={() => paceSamples}
+            remote={() => worstAccount.usage}
+            accounts={() => [worstAccount]}
+            billed={() => ({})}
+            localModels={() => ({ "24h": [], "7d": [], "30d": [] })}
+            samples={() => samples}
             stale={() => false}
             onOpen={() => undefined}
             onSwitchAccounts={() => undefined}
           />
         ),
-        { width: 46, height: 24 },
+        { width: 46, height: 18 },
       )
-    : mode === "models"
-      ? await testRender(() => <ModelsTable context={context} models={inference} plan="go" />, {
-          width: 96,
-          height: 30,
-        })
-      : mode === "value"
-        ? await testRender(
-            () => (
-              <ValuePanel
-                context={context}
-                models={inference}
-                plan="go"
-                localModels={localModels}
-                range="24h"
-                usage={accounts[1]!.usage}
-              />
-            ),
-            { width: 96, height: 24 },
-          )
-        : mode === "page" || mode === "page-models" || mode === "page-value" || mode === "page-help"
-          ? await (async () => {
-              stubFetch()
-              return testRender(
-                () => (
-                  <CcusagePage
-                    context={context}
-                    accounts={accounts}
-                    billed={billedByAccount}
-                    local={local}
-                    localModels={localModels}
-                    inference={inference}
-                    plans={{ cred_personal: "go" }}
-                    onPlan={() => undefined}
-                    samples={samples}
-                    range="24h"
-                    section={pageSection}
-                    onRange={() => undefined}
-                    stale={false}
-                    onClose={() => undefined}
-                  />
-                ),
-                { width: 110, height: 70 },
-              )
-            })()
-          : await testRender(
+    : mode === "pace"
+      ? await testRender(
+          () => (
+            <UsageBlock
+              context={context}
+              sessionID="ses_fixture"
+              local={() => local}
+              remote={() => paceAccount.usage}
+              accounts={() => [paceAccount]}
+              billed={() => ({ cred_pace: billedByAccount.cred_work })}
+              localModels={() => localModels}
+              samples={() => paceSamples}
+              stale={() => false}
+              onOpen={() => undefined}
+              onSwitchAccounts={() => undefined}
+            />
+          ),
+          { width: 46, height: 24 },
+        )
+      : mode === "models"
+        ? await testRender(() => <ModelsTable context={context} models={inference} plan="go" />, {
+            width: 96,
+            height: 30,
+          })
+        : mode === "value"
+          ? await testRender(
               () => (
-                <UsageBlock
+                <ValuePanel
                   context={context}
-                  sessionID="ses_fixture"
-                  local={() => local}
-                  remote={() => accounts[1]!.usage}
-                  accounts={() => accounts}
-                  billed={() => billedByAccount}
-                  localModels={() => localModels}
-                  samples={() => samples}
-                  stale={() => false}
-                  onOpen={() => undefined}
-                  onSwitchAccounts={() => undefined}
+                  models={inference}
+                  plan="go"
+                  localModels={localModels}
+                  range="24h"
+                  usage={accounts[1]!.usage}
                 />
               ),
-              { width: 46, height: 40 },
+              { width: 96, height: 24 },
             )
+          : mode === "page" || mode === "page-models" || mode === "page-value" || mode === "page-help"
+            ? await (async () => {
+                stubFetch()
+                return testRender(
+                  () => (
+                    <CcusagePage
+                      context={context}
+                      accounts={accounts}
+                      billed={billedByAccount}
+                      local={local}
+                      localModels={localModels}
+                      inference={inference}
+                      plans={{ cred_personal: "go" }}
+                      onPlan={() => undefined}
+                      samples={samples}
+                      range="24h"
+                      section={pageSection}
+                      onRange={() => undefined}
+                      stale={false}
+                      onClose={() => undefined}
+                    />
+                  ),
+                  { width: 110, height: 70 },
+                )
+              })()
+            : await testRender(
+                () => (
+                  <UsageBlock
+                    context={context}
+                    sessionID="ses_fixture"
+                    local={() => local}
+                    remote={() => accounts[1]!.usage}
+                    accounts={() => accounts}
+                    billed={() => billedByAccount}
+                    localModels={() => localModels}
+                    samples={() => samples}
+                    stale={() => false}
+                    onOpen={() => undefined}
+                    onSwitchAccounts={() => undefined}
+                  />
+                ),
+                { width: 46, height: 40 },
+              )
 
 await setup.flush()
 if (mode.startsWith("page")) await setup.waitForVisualIdle({ quietFrames: 2, maxFrames: 60 })

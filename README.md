@@ -80,8 +80,9 @@ block and the command-palette entry.
 | `1` `2` `3`                     | Switch the billed range on the page (chips are clickable too)                    |
 | `esc` `q`                       | Back to where you came from                                                      |
 
-On the page, one tab per account holds its own Billed, Burn, Models, Requests, Projects and Go block; the tab marked
-with `★` is the account in use. The star only appears while the session's model is served by OpenCode (`opencode` or
+Each Go block folds on its own, and folded it names the most urgent window — `weekly 100%` rather than the calm
+`rolling 11%`. On the page, one tab per account holds its own Billed, Burn, Models, Requests, Projects and Go block; the
+tab marked with `★` is the account in use. The star only appears while the session's model is served by OpenCode (`opencode` or
 `opencode-go`) — a session on another provider owes no account a star.
 
 ## The page

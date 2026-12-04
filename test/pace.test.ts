@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
-import { pace, paceDriven, pressure, pressureColor, usagePressure, type Samples, type ThemeColors } from "../src/pace"
+import {
+  mostUrgent,
+  pace,
+  paceDriven,
+  pressure,
+  pressureColor,
+  usagePressure,
+  type Samples,
+  type ThemeColors,
+} from "../src/pace"
 
 const minute = 60_000
 const hour = 60 * minute
@@ -67,6 +76,25 @@ describe("pressure", () => {
     expect(pressure(5, false, 3 * hour)).toBe("close")
     expect(pressure(5, false, 30 * hour)).toBe("plenty")
     expect(pressure(60, false, 30 * hour)).toBe("watching")
+  })
+})
+
+describe("mostUrgent", () => {
+  test("names the exhausted window over a calm rolling one", () => {
+    const entries = [
+      { window: "rolling", percent: 11, pressure: pressure(11, false, undefined) },
+      { window: "weekly", percent: 100, pressure: pressure(100, false, undefined) },
+      { window: "monthly", percent: 50, pressure: pressure(50, false, undefined) },
+    ]
+    expect(mostUrgent(entries)?.window).toBe("weekly")
+  })
+
+  test("breaks a pressure tie on the higher percentage", () => {
+    const entries = [
+      { window: "a", percent: 60, pressure: pressure(60, false, undefined) },
+      { window: "b", percent: 64, pressure: pressure(64, false, undefined) },
+    ]
+    expect(mostUrgent(entries)?.window).toBe("b")
   })
 })
 

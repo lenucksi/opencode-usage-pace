@@ -19,7 +19,7 @@ import {
   usesConsole,
 } from "./data"
 import { dollars, duration, reset, tokens } from "./format"
-import { pace, paceDriven, pressure, pressureColor, usagePressure, type Samples } from "./pace"
+import { mostUrgent, pace, paceDriven, pressure, pressureColor, usagePressure, type Samples } from "./pace"
 import { Details, DualRow, ExpandableRow, Header, ProviderRows, SplitRow } from "./rows"
 import { localListPrice, providerShares, type LocalModelUsage } from "./local"
 
@@ -237,72 +237,79 @@ export function UsageBlock(props: {
         {(account) => (
           <>
             <Show when={account.usage?.go}>
-              {(go) => (
-                <>
-                  <Header
-                    context={props.context}
-                    label={`Go · ${short(account.label)}`}
-                    active={account.active && sessionUsesConsole()}
-                    open={goOpen(account.credential.id)}
-                    summary={`rolling ${go().rolling.percent}%`}
-                    summaryColor={pressureColor(
-                      theme,
-                      pressure(
-                        go().rolling.percent,
-                        go().rolling.limited,
-                        account.active ? pace("rolling", go().rolling, props.samples()) : undefined,
-                      ),
-                    )}
-                    onToggle={() => toggleGo(account.credential.id)}
-                  />
-                  <Show when={goOpen(account.credential.id)}>
-                    <For each={WINDOWS}>
-                      {(window) => {
-                        const value = () => go()[window]
-                        // Pace samples belong to the active account only; a second account shows its meters as they are.
-                        const eta = () => (account.active ? pace(window, value(), props.samples()) : undefined)
-                        const usage = () => usagePressure(value().percent, value().limited)
-                        const projected = () => pressure(value().percent, value().limited, eta())
-                        return (
-                          <SplitRow
+              {(go) => {
+                const urgent = () =>
+                  mostUrgent(
+                    WINDOWS.map((window) => {
+                      const meter = go()[window]
+                      const eta = account.active ? pace(window, meter, props.samples()) : undefined
+                      return {
+                        window,
+                        percent: meter.percent,
+                        pressure: pressure(meter.percent, meter.limited, eta),
+                      }
+                    }),
+                  )!
+                return (
+                  <>
+                    <Header
+                      context={props.context}
+                      label={`Go · ${short(account.label)}`}
+                      active={account.active && sessionUsesConsole()}
+                      open={goOpen(account.credential.id)}
+                      summary={`${urgent().window} ${urgent().percent}%`}
+                      summaryColor={pressureColor(theme, urgent().pressure)}
+                      onToggle={() => toggleGo(account.credential.id)}
+                    />
+                    <Show when={goOpen(account.credential.id)}>
+                      <For each={WINDOWS}>
+                        {(window) => {
+                          const value = () => go()[window]
+                          // Pace samples belong to the active account only; a second account shows its meters as they are.
+                          const eta = () => (account.active ? pace(window, value(), props.samples()) : undefined)
+                          const usage = () => usagePressure(value().percent, value().limited)
+                          const projected = () => pressure(value().percent, value().limited, eta())
+                          return (
+                            <SplitRow
+                              context={props.context}
+                              label={window}
+                              parts={[
+                                {
+                                  text: `${value().percent}%`,
+                                  color: pressureColor(props.context.theme, usage()),
+                                },
+                                eta() === undefined
+                                  ? { text: reset(value().resetsAt), color: props.context.theme.text.muted }
+                                  : {
+                                      text: `${paceDriven(value().percent, value().limited, eta()) ? "» " : ""}100% in ${duration(eta()!)}`,
+                                      color: pressureColor(props.context.theme, projected()),
+                                    },
+                              ]}
+                            />
+                          )
+                        }}
+                      </For>
+                      <Show when={account.usage?.goToday}>
+                        {(today) => (
+                          <DualRow
                             context={props.context}
-                            label={window}
-                            parts={[
-                              {
-                                text: `${value().percent}%`,
-                                color: pressureColor(props.context.theme, usage()),
-                              },
-                              eta() === undefined
-                                ? { text: reset(value().resetsAt), color: props.context.theme.text.muted }
-                                : {
-                                    text: `${paceDriven(value().percent, value().limited, eta()) ? "» " : ""}100% in ${duration(eta()!)}`,
-                                    color: pressureColor(props.context.theme, projected()),
-                                  },
-                            ]}
+                            label="today"
+                            value={`${tokens.format(today().tokens)} console`}
+                            second={
+                              account.active && localTokens("24h") !== undefined
+                                ? `${tokens.format(localTokens("24h")!)} local`
+                                : undefined
+                            }
                           />
-                        )
-                      }}
-                    </For>
-                    <Show when={account.usage?.goToday}>
-                      {(today) => (
-                        <DualRow
-                          context={props.context}
-                          label="today"
-                          value={`${tokens.format(today().tokens)} console`}
-                          second={
-                            account.active && localTokens("24h") !== undefined
-                              ? `${tokens.format(localTokens("24h")!)} local`
-                              : undefined
-                          }
-                        />
-                      )}
+                        )}
+                      </Show>
+                      <For each={account.usage?.problems ?? []}>
+                        {(problem) => <text fg={theme.text.muted}>{`  ${problem}`}</text>}
+                      </For>
                     </Show>
-                    <For each={account.usage?.problems ?? []}>
-                      {(problem) => <text fg={theme.text.muted}>{`  ${problem}`}</text>}
-                    </For>
-                  </Show>
-                </>
-              )}
+                  </>
+                )
+              }}
             </Show>
             <Show when={!account.usage?.go}>
               <text fg={theme.text.muted}>
