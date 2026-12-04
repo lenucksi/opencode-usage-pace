@@ -70,11 +70,31 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
+      # The release body is the CHANGELOG section for this version, not a generated commit list: the changelog says what
+      # changed for a user, the commit list says how.
+      - name: Extract the changelog section
+        id: notes
+        if: steps.determine.outputs.release == 'true'
+        run: |
+          version="${{ steps.determine.outputs.current }}"
+          awk -v ver="$version" '
+            index($0, "## [" ver "]") == 1 { found = 1; next }
+            found && index($0, "## [") == 1 { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ -s release-notes.md ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Tag and GitHub release
         if: steps.determine.outputs.release == 'true'
         run: |
           version="${{ steps.determine.outputs.current }}"
-          gh release create "v$version" --title "v$version" --generate-notes
+          if [ "${{ steps.notes.outputs.found }}" = "true" ]; then
+            gh release create "v$version" --title "v$version" --notes-file release-notes.md
+          else
+            gh release create "v$version" --title "v$version" --generate-notes
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
