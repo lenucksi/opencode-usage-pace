@@ -46,7 +46,7 @@
     "stage": "bun scripts/stage.ts"
   },
   "devDependencies": {
-    "@opentui/core": "^0.6.8",
+    "@opentui/core": "^0.9.0",
     "@opentui/solid": "^0.6.8",
     "@types/bun": "^1.4.4",
     "bun-types": "^1.4.3",
